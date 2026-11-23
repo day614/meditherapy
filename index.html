@@ -575,7 +575,7 @@ select.fi{cursor:pointer}
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px">
         <div class="sbox" style="flex:1;max-width:360px;position:relative">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style="flex-shrink:0"><circle cx="6" cy="6" r="4.5" stroke="currentColor" stroke-width="1.5"/><path d="m10 10 2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-          <input id="sq" placeholder="자재명, 코드, 공급사…" oninput="currentPage=1;render();document.getElementById('sqClear').style.display=this.value?'flex':'none'" style="flex:1;padding-right:28px">
+          <input id="sq" placeholder="자재명, 코드, 공급사…" oninput="currentPage=1;clearTimeout(window.__sqT);window.__sqT=setTimeout(render,150);document.getElementById('sqClear').style.display=this.value?'flex':'none'" style="flex:1;padding-right:28px">
           <button id="sqClear" onclick="document.getElementById('sq').value='';document.getElementById('sqClear').style.display='none';currentPage=1;render()" style="display:none;position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--muted);font-size:.9rem;width:18px;height:18px;align-items:center;justify-content:center;border-radius:50%;padding:0;line-height:1">✕</button>
         </div>
         <div style="display:flex;align-items:center;gap:6px">
@@ -994,6 +994,9 @@ const DM = [
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxXbnZYyiNs35bKOMv_qnGr1j1ZsqIDuydKdS15zvShtD7oy-e7q-AIVcT6M-2K5ZMJ/exec';
 const USE_SHEETS = GAS_URL !== 'YOUR_APPS_SCRIPT_URL';
 
+// ── HTML 이스케이프 — 자재명 · 업체명 등 입력값을 그대로 innerHTML 에 넣으면 엑셀 가져오기 등으로 스크립트가 실행될 수 있었다
+function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
 // ── API 호출 헬퍼 ─────────────────────────────────────────
 async function gasGet(action){
   const r = await fetch(`${GAS_URL}?action=${action}`);
@@ -1006,63 +1009,71 @@ async function gasPost(payload){
       body: JSON.stringify(payload),
       headers: {'Content-Type': 'text/plain'},
     });
+    if (!r.ok) return { ok: false, error: 'HTTP ' + r.status };
     try { return await r.json(); } catch(e) { return { ok: true }; }
   } catch(e) {
-    return { ok: true };
+    // 응답을 못 읽은 경우(브라우저 교차 출처 제한 등)는 서버가 처리했을 수 있어 예전처럼 계속한다 — 뒤 저장들의 결과로 판단
+    console.warn('saveMaterial 응답을 읽지 못함:', e);
+    return { ok: true, unknown: true };
+  }
+}
+
+// ── 저장 요청(GET) 결과 확인 ─────────────────────────────
+// 예전엔 fetch 결과를 보지 않아, 서버가 거부하거나(HTTP 오류 · {ok:false}) 주소가 너무 길어도 "저장됐습니다"가 떴다.
+const GAS_URL_MAX = 7500;          // Apps Script GET 주소 한도(약 8KB) 안쪽
+let SAVE_FAILS = [];
+async function gasSaveGet(url, label){
+  if (url.length > GAS_URL_MAX) {
+    SAVE_FAILS.push(label + '(내용이 너무 깁니다 — 파일 · 링크 수를 줄여 주세요)');
+    return false;
+  }
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    let j = null; try { j = await r.json(); } catch(e) { j = null; }
+    if (j && j.ok === false) throw new Error(j.error || j.msg || '서버가 거부함');
+    return true;
+  } catch(e) {
+    console.warn(label + ' 저장 오류:', e);
+    SAVE_FAILS.push(label);
+    return false;
   }
 }
 
 // 이미지 URL은 GET 방식으로 저장 (no-cors 우회)
 async function saveImgsViaGet(matId, imgUrls) {
-  if (!imgUrls || !imgUrls.length) return;
-  try {
-    const param = encodeURIComponent(JSON.stringify(imgUrls));
-    const url = GAS_URL + '?action=saveImgs&id=' + encodeURIComponent(matId) + '&imgs=' + param;
-    await fetch(url);
-  } catch(e) { console.warn('이미지 저장 오류:', e); }
+  if (!imgUrls || !imgUrls.length) return true;
+  const param = encodeURIComponent(JSON.stringify(imgUrls));
+  return gasSaveGet(GAS_URL + '?action=saveImgs&id=' + encodeURIComponent(matId) + '&imgs=' + param, '이미지');
 }
 
 async function saveCtFilesViaGet(matId, ctFiles) {
-  if (!ctFiles) return;
-  try {
-    const param = encodeURIComponent(JSON.stringify(ctFiles));
-    const url = GAS_URL + '?action=saveCtFiles&id=' + encodeURIComponent(matId) + '&ctFiles=' + param;
-    await fetch(url);
-  } catch(e) { console.warn('CT파일 저장 오류:', e); }
+  if (!ctFiles) return true;
+  const param = encodeURIComponent(JSON.stringify(ctFiles));
+  return gasSaveGet(GAS_URL + '?action=saveCtFiles&id=' + encodeURIComponent(matId) + '&ctFiles=' + param, 'CT 파일');
 }
 
 async function saveCertFilesViaGet(matId, cFiles) {
-  if (!cFiles) return;
-  try {
-    const param = encodeURIComponent(JSON.stringify(cFiles));
-    const url = GAS_URL + '?action=saveCertFiles&id=' + encodeURIComponent(matId) + '&certFiles=' + param;
-    await fetch(url);
-  } catch(e) { console.warn('인증서 파일 저장 오류:', e); }
+  if (!cFiles) return true;
+  const param = encodeURIComponent(JSON.stringify(cFiles));
+  return gasSaveGet(GAS_URL + '?action=saveCertFiles&id=' + encodeURIComponent(matId) + '&certFiles=' + param, '인증서 파일');
 }
 
 async function saveSuppliersViaGet(matId, suppliers) {
-  if (!suppliers) return;
-  try {
-    const param = encodeURIComponent(JSON.stringify(suppliers));
-    const url = GAS_URL + '?action=saveSuppliers&id=' + encodeURIComponent(matId) + '&suppliers=' + param;
-    await fetch(url);
-  } catch(e) { console.warn('거래처 저장 오류:', e); }
+  if (!suppliers) return true;
+  const param = encodeURIComponent(JSON.stringify(suppliers));
+  return gasSaveGet(GAS_URL + '?action=saveSuppliers&id=' + encodeURIComponent(matId) + '&suppliers=' + param, '거래처');
 }
 
 async function saveLinksViaGet(matId, links) {
-  if (!links || !links.length) return;
-  try {
-    const param = encodeURIComponent(JSON.stringify(links));
-    const url = GAS_URL + '?action=saveLinks&id=' + encodeURIComponent(matId) + '&links=' + param;
-    await fetch(url);
-  } catch(e) { console.warn('링크 저장 오류:', e); }
+  if (!links) return true;            // 빈 배열도 보낸다 — 링크를 다 지운 것이 저장되지 않던 것
+  const param = encodeURIComponent(JSON.stringify(links));
+  return gasSaveGet(GAS_URL + '?action=saveLinks&id=' + encodeURIComponent(matId) + '&links=' + param, '링크');
 }
 
 async function saveCreatedByViaGet(matId, createdBy) {
-  if (!createdBy) return;
-  try {
-    await fetch(GAS_URL + '?action=saveCreatedBy&id=' + encodeURIComponent(matId) + '&createdBy=' + encodeURIComponent(createdBy));
-  } catch(e) { console.warn('등록자 저장 오류:', e); }
+  if (!createdBy) return true;
+  return gasSaveGet(GAS_URL + '?action=saveCreatedBy&id=' + encodeURIComponent(matId) + '&createdBy=' + encodeURIComponent(createdBy), '등록자');
 }
 
 // ── 로딩 오버레이 ─────────────────────────────────────────
@@ -1127,6 +1138,13 @@ async function initData(){
 
     // vendors
     vendors = venRes.ok ? venRes.data : [];
+    // 업체 첨부파일: 서버에 있으면 그것을, 없으면 이 PC 에 남은 것(예전엔 이 PC 에만 저장돼 새로고침하면 목록이 비었다)
+    vendors.forEach(v=>{
+      let f = null;
+      try { f = v.files ? (Array.isArray(v.files) ? v.files : JSON.parse(v.files)) : null; } catch(e){ f = null; }
+      if(!f || !f.length){ try{ const lf=localStorage.getItem(VKEY+'_files_'+v.id); f = lf ? JSON.parse(lf) : []; }catch(e){ f = []; } }
+      v.files = f || [];
+    });
 
   } catch(err){
     toast('⚠ 서버 연결 실패');
@@ -1148,10 +1166,11 @@ function delMImgsLocal(id){ localStorage.removeItem(IKEY+id); }
 // ── saveG (config 저장) ──────────────────────────────────
 async function saveG(){
   if(USE_SHEETS){
-    try{ await fetch(GAS_URL + '?action=saveConfigGet&data=' + encodeURIComponent(JSON.stringify(G.cfg))); } catch(e){ console.warn(e); }
+    return gasSaveGet(GAS_URL + '?action=saveConfigGet&data=' + encodeURIComponent(JSON.stringify(G.cfg)), '설정');
   } else {
     const slim={cfg:G.cfg, mats:G.mats.map(m=>({...m,imgs:undefined})), nid:G.nid};
-    try{ localStorage.setItem(KEY, JSON.stringify(slim)); } catch(e){}
+    try{ localStorage.setItem(KEY, JSON.stringify(slim)); } catch(e){ return false; }
+    return true;
   }
 }
 
@@ -1160,13 +1179,21 @@ async function saveVendors(){
   if(!USE_SHEETS) localStorage.setItem(VKEY, JSON.stringify(vendors));
   // Sheets: 개별 saveVendor 호출로 처리
 }
+/** 업체 첨부파일은 이름 · 크기 · 주소만 서버에 보낸다(파일 내용 X) */
+function vendorFilesMeta(files){ return (files||[]).filter(f=>f && f.url).map(f=>({name:f.name, size:f.size, url:f.url})); }
 async function saveVendorToSheets(data){
-  if(!USE_SHEETS){ localStorage.setItem(VKEY, JSON.stringify(vendors)); return; }
-  try{ await fetch(GAS_URL + '?action=saveVendorGet&data=' + encodeURIComponent(JSON.stringify(data))); } catch(e){ toast('⚠ 업체 저장 실패'); }
+  if(!USE_SHEETS){ localStorage.setItem(VKEY, JSON.stringify(vendors)); return true; }
+  SAVE_FAILS = [];
+  const ok = await gasSaveGet(GAS_URL + '?action=saveVendorGet&data=' + encodeURIComponent(JSON.stringify(data)), '업체');
+  if(!ok) toast('⚠ 업체 저장 실패: ' + SAVE_FAILS.join(', '));
+  return ok;
 }
 async function deleteVendorFromSheets(id){
-  if(!USE_SHEETS){ localStorage.setItem(VKEY, JSON.stringify(vendors)); return; }
-  try{ await fetch(GAS_URL + '?action=deleteVendorGet&id=' + encodeURIComponent(id)); } catch(e){ toast('⚠ 업체 삭제 실패'); }
+  if(!USE_SHEETS){ localStorage.setItem(VKEY, JSON.stringify(vendors)); return true; }
+  SAVE_FAILS = [];
+  const ok = await gasSaveGet(GAS_URL + '?action=deleteVendorGet&id=' + encodeURIComponent(id), '업체 삭제');
+  if(!ok) toast('⚠ 업체 삭제 실패');
+  return ok;
 }
 
 // ════════════════ AUTH ═════════════════════════════════════
@@ -1623,10 +1650,9 @@ function render(){
   const totalPages=Math.max(1,Math.ceil(allData.length/perPage));
   if(currentPage>totalPages) currentPage=totalPages;
 
-  // 현재 페이지 데이터 slice → 정렬
+  // 전체를 정렬한 뒤 현재 페이지를 자른다(예전엔 페이지 안에서만 정렬돼 50개 넘으면 순서가 틀렸다)
   const start=(currentPage-1)*perPage;
-  const pageData=allData.slice(start,start+perPage);
-  const data=sortPage(pageData);
+  const data=sortPage(allData).slice(start,start+perPage);
 
   document.getElementById('RC').textContent=`${allData.length}개`;
   document.getElementById('sT').textContent=G.mats.length;
@@ -1645,10 +1671,10 @@ function render(){
           <div style="font-size:.82rem;font-weight:600;color:var(--text)">${cat.name}</div>
           ${sub?`<div style="font-size:.72rem;color:var(--text-tertiary);margin-top:2px">${sub.name}</div>`:''}
         </td>
-        <td style="width:300px;min-width:300px"><div class="mcell"><div class="mthumb">${th}</div><div><div class="mname" style="white-space:normal;word-break:break-word">${m.name}</div><div class="mcode">${m.code||''}</div>${m.createdBy?`<div style="font-size:.7rem;color:var(--muted);margin-top:2px">👤 ${m.createdBy}</div>`:''}</div></div></td>
-        <td style="width:200px;min-width:200px;font-size:.82rem;color:var(--text-secondary)">${m.cert||'—'}</td>
-        <td style="width:180px;min-width:180px;font-size:.82rem;color:var(--text-secondary)">${m.material||'—'}</td>
-        <td style="width:110px;min-width:110px"><div style="font-size:.82rem;font-weight:500;color:var(--text)">${m.supplier||'—'}</div>${m.contact?`<div style="font-size:.72rem;color:var(--text-tertiary);margin-top:1px">${m.contact}</div>`:''}</td>
+        <td style="width:300px;min-width:300px"><div class="mcell"><div class="mthumb">${th}</div><div><div class="mname" style="white-space:normal;word-break:break-word">${esc(m.name)}</div><div class="mcode">${esc(m.code||'')}</div>${m.createdBy?`<div style="font-size:.7rem;color:var(--muted);margin-top:2px">👤 ${esc(m.createdBy)}</div>`:''}</div></div></td>
+        <td style="width:200px;min-width:200px;font-size:.82rem;color:var(--text-secondary)">${esc(m.cert||'—')}</td>
+        <td style="width:180px;min-width:180px;font-size:.82rem;color:var(--text-secondary)">${esc(m.material||'—')}</td>
+        <td style="width:110px;min-width:110px"><div style="font-size:.82rem;font-weight:500;color:var(--text)">${esc(m.supplier||'—')}</div>${m.contact?`<div style="font-size:.72rem;color:var(--text-tertiary);margin-top:1px">${esc(m.contact)}</div>`:''}</td>
         <td style="width:80px;font-size:.85rem;font-weight:600;color:var(--text)">${m.price?((['₩','$','¥'].includes(m.currency)?m.currency:'₩')+Number(m.price).toLocaleString()):'—'}</td>
         <td style="width:80px;font-size:.82rem;color:var(--text-secondary)">${m.moq?Number(String(m.moq).replace(/[^0-9]/g,'')).toLocaleString()||m.moq:'—'}</td>
         <td style="width:60px;text-align:right">${isA?`<button class="abt" onclick="event.stopPropagation();openEdit('${m.id}')" title="수정">✎</button><button class="abt" onclick="event.stopPropagation();delMat('${m.id}')" title="삭제">✕</button>`:''}</td>
@@ -1662,8 +1688,8 @@ function render(){
       const cat=getCat(m.catId);
       const th=m.imgs&&m.imgs[0]?`<img src="${m.imgs[0]}">`:`<span style="font-size:2rem;opacity:.2">◻</span>`;
       return `<div class="gcard" onclick="openDet('${m.id}')"><div class="gcimg">${th}</div>
-        <div class="gcbody"><div class="gcname">${m.name}</div><div class="gccode">${m.code||'—'}</div>${m.createdBy?`<div style="font-size:.7rem;color:var(--muted);margin-top:2px">👤 ${m.createdBy}</div>`:''}
-        <div style="font-size:.75rem;color:var(--text-tertiary);margin-top:4px">${m.supplier||''}</div>
+        <div class="gcbody"><div class="gcname">${esc(m.name)}</div><div class="gccode">${esc(m.code||'—')}</div>${m.createdBy?`<div style="font-size:.7rem;color:var(--muted);margin-top:2px">👤 ${esc(m.createdBy)}</div>`:''}
+        <div style="font-size:.75rem;color:var(--text-tertiary);margin-top:4px">${esc(m.supplier||'')}</div>
         <div class="gcmeta"><div class="gcprice">${m.price?((['₩','$','¥'].includes(m.currency)?m.currency:'₩')+Number(m.price).toLocaleString()):'—'}</div></div></div></div>`;
     }).join('');
   }
@@ -1757,27 +1783,23 @@ async function addDetLink(matId){
   if(m.links.length >= 30){ toast('⚠ 최대 30개까지 추가 가능합니다.'); return; }
   m.links.push({ name: name||url, url });
   showLoading('링크 저장 중…');
-  try {
-    const param = encodeURIComponent(JSON.stringify(m.links));
-    await fetch(GAS_URL + '?action=saveLinks&id=' + encodeURIComponent(matId) + '&links=' + param);
-    toast('✓ 링크가 저장됐어요.');
-    openDet(matId);
-  } catch(e){ toast('⚠ 저장 실패'); }
+  SAVE_FAILS = [];
+  const ok = await saveLinksViaGet(matId, m.links);
   hideLoading();
+  if(ok){ toast('✓ 링크가 저장됐어요.'); openDet(matId); }
+  else { m.links.pop(); toast('⚠ 저장 실패: ' + SAVE_FAILS.join(', ')); }
 }
 
 async function delDetLink(matId, idx){
   const m = G.mats.find(x=>String(x.id)===String(matId));
   if(!m || !m.links) return;
-  m.links.splice(idx, 1);
+  const removed = m.links.splice(idx, 1);
   showLoading('링크 삭제 중…');
-  try {
-    const param = encodeURIComponent(JSON.stringify(m.links));
-    await fetch(GAS_URL + '?action=saveLinks&id=' + encodeURIComponent(matId) + '&links=' + param);
-    toast('✓ 링크가 삭제됐어요.');
-    openDet(matId);
-  } catch(e){ toast('⚠ 삭제 실패'); }
+  SAVE_FAILS = [];
+  const ok = await saveLinksViaGet(matId, m.links);
   hideLoading();
+  if(ok){ toast('✓ 링크가 삭제됐어요.'); openDet(matId); }
+  else { m.links.splice(idx, 0, ...removed); toast('⚠ 삭제 실패'); }
 }
 
 function sort(k){ sAsc=sKey===k?!sAsc:true; sKey=k; render(); }
@@ -1805,6 +1827,7 @@ function openAdd(){
   });
   const curEl=document.getElementById('fprcur'); if(curEl) curEl.value='₩';
   drawImgGrid();
+  try{ drawMatFileList(); drawCertFileList(); drawEditLinks(); }catch(e){}   // 앞서 연 자재의 파일 · 링크가 신규 등록 창에 남아 보이던 것
   document.getElementById('codeAutoWrap').style.display='none';
   document.getElementById('codeManualWrap').style.display='block';
   document.getElementById('fCodeSize') && (document.getElementById('fCodeSize').value='');
@@ -1921,7 +1944,7 @@ async function saveMat(){
     cert:document.getElementById('fcert').value.trim(),
     notes:document.getElementById('fnotes').value.trim(),
     imgs: finalImgs,
-    ctFiles: certFiles.map ? matFiles.map(f=>({name:f.name, size:f.size, url:f.url})) : [],
+    ctFiles: matFiles.map ? matFiles.map(f=>({name:f.name, size:f.size, url:f.url})) : [],
     certFiles: certFiles.map ? certFiles.map(f=>({name:f.name, size:f.size, url:f.url})) : [],
     // 신규 등록 시만 createdBy 기록 (수정 시 기존 값 유지)
     createdBy: eid ? (G.mats.find(m=>String(m.id)===String(eid))||{}).createdBy||_user : _user,
@@ -1947,17 +1970,18 @@ async function saveMat(){
   // 백그라운드에서 서버 저장
   const matId = eid || d.id;
   if(USE_SHEETS){
-    try{
-      await gasPost({action:'saveMaterial', data:{...d, id:matId, imgs:[], ctFiles:[], certFiles:[], suppliers:null}});
-      await Promise.all([
-        saveImgsViaGet(matId, finalImgs),
-        saveCtFilesViaGet(matId, d.ctFiles),
-        saveCertFilesViaGet(matId, d.certFiles),
-        saveSuppliersViaGet(matId, d.suppliers),
-        saveLinksViaGet(matId, editLinks),
-        saveCreatedByViaGet(matId, d.createdBy),
-      ]);
-    } catch(e){ toast('⚠ 서버 저장 실패.'); return; }
+    SAVE_FAILS = [];
+    const base = await gasPost({action:'saveMaterial', data:{...d, id:matId, imgs:[], ctFiles:[], certFiles:[], suppliers:null}});
+    if(!base || base.ok === false){ toast('⚠ 서버 저장 실패 — 다시 저장해 주세요. (' + ((base && base.error) || '응답 없음') + ')'); return; }
+    await Promise.all([
+      saveImgsViaGet(matId, finalImgs),
+      saveCtFilesViaGet(matId, d.ctFiles),
+      saveCertFilesViaGet(matId, d.certFiles),
+      saveSuppliersViaGet(matId, d.suppliers),
+      saveLinksViaGet(matId, editLinks),
+      saveCreatedByViaGet(matId, d.createdBy),
+    ]);
+    if(SAVE_FAILS.length){ alert('⚠ 일부 항목이 서버에 저장되지 않았습니다: ' + SAVE_FAILS.join(', ') + '\n\n화면에는 남아 있으니 [수정]에서 다시 저장해 주세요.'); return; }
   } else {
     if(eid){ const i=G.mats.findIndex(m=>String(m.id)===String(eid)); saveMImgsLocal(G.mats[i]); }
     else { saveMImgsLocal(G.mats[G.mats.length-1]); }
@@ -1968,12 +1992,14 @@ async function saveMat(){
 
 async function delMat(id){
   if(!confirm('이 자재를 삭제하시겠습니까?')) return;
-  G.mats=G.mats.filter(m=>String(m.id)!==String(id));
   if(USE_SHEETS){
     showLoading('삭제 중…');
-    try{ await fetch(GAS_URL + '?action=deleteMaterialGet&id=' + encodeURIComponent(id)); } catch(e){ toast('⚠ 서버 삭제 실패'); }
+    SAVE_FAILS = [];
+    const ok = await gasSaveGet(GAS_URL + '?action=deleteMaterialGet&id=' + encodeURIComponent(id), '삭제');
     hideLoading();
-  } else { delMImgsLocal(id); saveG(); }
+    if(!ok){ toast('⚠ 서버 삭제 실패 — 삭제되지 않았습니다.'); return; }   // 화면에서만 지워지고 새로고침하면 다시 나타나던 것
+    G.mats=G.mats.filter(m=>String(m.id)!==String(id));
+  } else { G.mats=G.mats.filter(m=>String(m.id)!==String(id)); delMImgsLocal(id); saveG(); }
   render(); toast('🗑 삭제되었습니다.');
 }
 
@@ -2063,7 +2089,7 @@ function openDet(id){
         <div id="detLinkList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">
           ${links.map((lk,i)=>`
             <div style="display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r-sm);padding:8px 12px">
-              <a href="${lk.url}" target="_blank" style="flex:1;font-size:.82rem;color:var(--blue);text-decoration:none;word-break:break-all">${lk.name||lk.url}</a>
+              <a href="${/^https?:\/\//i.test(String(lk.url||''))?esc(lk.url):'#'}" target="_blank" rel="noopener" style="flex:1;font-size:.82rem;color:var(--blue);text-decoration:none;word-break:break-all">${esc(lk.name||lk.url)}</a>
               ${isA?`<button onclick="delDetLink('${m.id}',${i})" style="background:none;border:none;cursor:pointer;color:var(--text-tertiary);font-size:.85rem;padding:2px 6px;border-radius:4px" title="삭제">✕</button>`:''}
             </div>`).join('')}
         </div>
@@ -2258,10 +2284,15 @@ function lbKey(e){
 function handleLogoUpload(input) {
   const file = input.files[0]; if(!file) return;
   const reader = new FileReader();
-  reader.onload = e => {
-    G.cfg.logoData = e.target.result;
+  reader.onload = async e => {
+    // 로고를 base64 그대로 설정에 넣으면 설정 저장 주소가 수십 KB가 되어 서버 저장이 늘 실패했다 — 이미지 서버에 올리고 주소만 저장
+    let url = '';
+    try { showLoading('로고 올리는 중…'); url = await uploadToImgBB(e.target.result); }
+    catch(err){ hideLoading(); toast('⚠ 로고 업로드 실패: ' + (err && err.message || err)); return; }
+    hideLoading();
+    G.cfg.logoData = url;
     const prev = document.getElementById('logoPreview');
-    if(prev) prev.innerHTML = `<img src="${e.target.result}" style="width:100%;height:100%;object-fit:contain">`;
+    if(prev) prev.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:contain">`;
     applyCfg();
     toast('✓ 로고가 업로드됐습니다. 설정 저장을 눌러주세요.');
   };
@@ -2504,7 +2535,8 @@ async function saveCfg(){
   saveCodeRules();
   // ★ await로 저장 완료 후 닫기 + localStorage 캐시도 항상 업데이트
   showLoading('설정 저장 중…');
-  await saveG();
+  SAVE_FAILS = [];
+  const cfgOk = await saveG();
   // localStorage에도 항상 최신 config 캐시
   try{
     const cached = JSON.parse(localStorage.getItem(KEY)||'{}');
@@ -2513,6 +2545,7 @@ async function saveCfg(){
   }catch(e){}
   hideLoading();
   applyCfg(); renderSidebar(); render();
+  if(!cfgOk){ alert('⚠ 설정이 서버에 저장되지 않았습니다: ' + SAVE_FAILS.join(', ') + '\n이 PC에만 남아 있습니다. 다시 저장해 주세요.'); return; }
   closeOv('setOv'); toast('✓ 설정이 저장되었습니다.');
 }
 function swStab(id,el){
@@ -2614,7 +2647,7 @@ async function processVendorRows(rows){
   const iGrade  = colIdx(['등급','grade','평가'],          5);
   const iNotes  = colIdx(['비고','notes','메모','기타'],   6);
 
-  const newVendors = [];
+  let newVendors = [];
   let skipped = 0;
   dataRows.forEach(r=>{
     const name = (r[iName]||'').toString().trim();
@@ -2641,13 +2674,18 @@ async function processVendorRows(rows){
 
   // Sheets에 저장
   if(USE_SHEETS){
+    // 한 건씩 기다리면 업체 수백 개에 몇 분 걸렸다 — 4건씩 동시에 · 실패한 업체는 목록에 넣지 않고 알린다
     showLoading(`업체 저장 중… 0/${newVendors.length}`);
-    for(let i=0;i<newVendors.length;i++){
-      document.getElementById('loadingMsg').textContent=`업체 저장 중… ${i+1}/${newVendors.length}`;
-      try{ await fetch(GAS_URL + '?action=saveVendorGet&data=' + encodeURIComponent(JSON.stringify(newVendors[i]))); }catch(e){}
-      vendors.push(newVendors[i]);
+    let done = 0; const failed = [];
+    for(let i=0;i<newVendors.length;i+=4){
+      const chunk = newVendors.slice(i, i+4);
+      const res = await Promise.all(chunk.map(v=>gasSaveGet(GAS_URL + '?action=saveVendorGet&data=' + encodeURIComponent(JSON.stringify(v)), v.name)));
+      chunk.forEach((v,k)=>{ if(res[k]) vendors.push(v); else failed.push(v.name); });
+      done += chunk.length;
+      document.getElementById('loadingMsg').textContent=`업체 저장 중… ${done}/${newVendors.length}`;
     }
     hideLoading();
+    if(failed.length){ alert(`⚠ ${failed.length}개 업체는 저장하지 못했습니다:\n` + failed.slice(0,30).join(', ') + (failed.length>30?' …':'') + '\n\n다시 가져오면 나머지만 등록됩니다.'); newVendors = newVendors.filter(v=>!failed.includes(v.name)); }
   } else {
     newVendors.forEach(v=>vendors.push(v));
     localStorage.setItem(VKEY, JSON.stringify(vendors));
@@ -2793,8 +2831,9 @@ async function saveVendor(){
     const slim=vendors.map(v=>({...v,files:undefined}));
     if(USE_SHEETS){
       showLoading('저장 중…');
-      try{ await fetch(GAS_URL + '?action=saveVendorGet&data=' + encodeURIComponent(JSON.stringify({...vendors[i],files:undefined}))); } catch(e){ toast('⚠ 서버 저장 실패'); }
+      const ok = await saveVendorToSheets({...vendors[i], files: vendorFilesMeta(d.files)});
       hideLoading();
+      if(!ok) return;   // 창을 닫지 않는다(입력 그대로) — saveVendorToSheets 가 실패를 알렸다
     } else { try{ localStorage.setItem(VKEY, JSON.stringify(slim)); }catch(e){} }
     toast('✓ 업체 정보가 수정되었습니다.');
   } else {
@@ -2806,8 +2845,9 @@ async function saveVendor(){
     const slim=vendors.map(v=>({...v,files:undefined}));
     if(USE_SHEETS){
       showLoading('저장 중…');
-      try{ await fetch(GAS_URL + '?action=saveVendorGet&data=' + encodeURIComponent(JSON.stringify({...nv,files:undefined}))); } catch(e){ toast('⚠ 서버 저장 실패'); }
+      const ok = await saveVendorToSheets({...nv, files: vendorFilesMeta(d.files)});
       hideLoading();
+      if(!ok){ vendors = vendors.filter(v=>v.id!==nid); return; }
     } else { try{ localStorage.setItem(VKEY, JSON.stringify(slim)); }catch(e){} }
     toast('✓ 업체가 등록되었습니다.');
   }
@@ -2817,12 +2857,13 @@ async function saveVendor(){
 
 async function delVendor(id){
   if(!confirm('이 업체를 삭제하시겠습니까?')) return;
-  vendors=vendors.filter(v=>String(v.id)!==String(id));
   if(USE_SHEETS){
     showLoading('삭제 중…');
-    try{ await fetch(GAS_URL + '?action=deleteVendorGet&id=' + encodeURIComponent(id)); } catch(e){ toast('⚠ 서버 삭제 실패'); }
+    const ok = await deleteVendorFromSheets(id);
     hideLoading();
-  } else { localStorage.setItem(VKEY, JSON.stringify(vendors)); }
+    if(!ok) return;
+    vendors=vendors.filter(v=>String(v.id)!==String(id));
+  } else { vendors=vendors.filter(v=>String(v.id)!==String(id)); localStorage.setItem(VKEY, JSON.stringify(vendors)); }
   renderVendorTable(); toast('🗑 삭제되었습니다.');
 }
 
