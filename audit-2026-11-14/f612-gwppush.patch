@@ -1,0 +1,183 @@
+diff -ruN '--exclude=.clasp.json' /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/v1363/Code.js /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn612/Code.js
+--- /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/v1363/Code.js	2026-11-30 01:07:43.860136015 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn612/Code.js	2026-11-30 01:07:51.396725018 +0000
+@@ -2018,7 +2018,7 @@
+ }
+ /** p = 진행 기록(체크 · 날짜) · l = 지급 줄 · r = 발주 DB(시트) — 화면은 바뀐 것만 다시 읽는다 */
+ /** 화면 코드 판 번호. 화면(브라우저 쪽) 코드를 바꿔 배포할 때마다 올린다 — 열어 둔 옛 화면에 새로고침 안내가 뜬다. */
+-var RB_BUILD = '2026-11-25f611';      // 2026-11-23 점검 수정 반영
++var RB_BUILD = '2026-11-30f612';      // 2026-11-23 점검 수정 반영
+ /** f189: Supabase 사본(지급 · 샘플 · 마감 · 이슈 등)은 사본 칸 모양이 바뀐 판 뒤에 만든 것이면 믿는다 — 예전엔 배포마다(판이 바뀌면) 사본을 버려
+  *  누가 화면을 다시 열고 1분 작업이 전체 맞추기를 할 때까지 저장이 느린 예전 길로 갔다(하루 배포가 잦아 5~9초 저장이 이어짐). 시트가 앞섰는지는 dirty · 지문이 따로 본다. */
+ var RB_MIRROR_MIN_N = 150;
+diff -ruN '--exclude=.clasp.json' /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/v1363/GwpPush.js /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn612/GwpPush.js
+--- /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/v1363/GwpPush.js	1970-01-01 00:00:00.000000000 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn612/GwpPush.js	2026-11-30 01:08:15.778004535 +0000
+@@ -0,0 +1,117 @@
++/* ------------------------------------------------------------------
++   f510(2026-11-30 담당자: "GWP 에 없는 실행판 프로젝트 — 진행 중만 넣어"): 실행판에서만 만든 샘플 프로젝트(진행 중 12건)를 GWP 프로젝트로 만들고 연결한다.
++   · 한 번만(스크립트 속성 rb.gwpPush1130 — 시작하자마자 찍어 두 번 안 돎) · 1분 작업이 부른다(회사용만 · GWP 키 있을 때).
++   · 먼저 GWP 프로젝트 목록(/api/v1/projects)에서 external_id(실행판 프로젝트키) 또는 같은 이름이 있으면 새로 만들지 않고 연결만.
++   · 새로 만들기: POST /api/v1/projects — 본문 모양을 모르니 두 가지(snake_case · camelCase)를 차례로. 첫 건에서 둘 다 거절되면 멈추고 응답을 남긴다.
++   · 만든 뒤: _실행판_GWP연동 탭에 한 줄(메모 '실행판에서 보냄') + 프로젝트 링크. 그 뒤 업체별 샘플 · 일정은 GwpSync.js 보내기가 채운다.
++   · 결과: 숨김 탭 _실행판_GWP보낸프로젝트(때 · 프로젝트키 · 이름 · 결과 · GWP ID · 코드 · HTTP · 응답 · 보낸 본문).
++   ------------------------------------------------------------------ */
++var RB_GWPP_TAB = '_실행판_GWP보낸프로젝트';
++var RB_GWPP_HEAD = ['때', '실행판 프로젝트키', '품목명', '결과', 'GWP ID', 'GWP 코드', 'HTTP', '응답(앞부분)', '보낸 본문'];
++var GWPP_KEYS = ['P7B76703E', 'PDB48FB92', 'P8C37AF71', 'P4CB7947A', 'PA857560A', 'P7BEC7A0C', 'PE004B430', 'P88074725', 'PC8CC416D', 'PF44AA8AD', 'P41B71712', 'PD39D2A84'];
++var GWPP_BRAND = { '메디': 'MEDITHERAPY', '메디테라피': 'MEDITHERAPY', 'MEDITHERAPY': 'MEDITHERAPY', '히디프': 'HIDIF', 'HIDIF': 'HIDIF', '키요라': 'KIYORA', 'KIYORA': 'KIYORA' };
++
++function gwppLog_(rows) {
++  if (!rows.length) return;
++  var ss = ss_(), sh = ss.getSheetByName(RB_GWPP_TAB);
++  if (!sh) { sh = ss.insertSheet(RB_GWPP_TAB); sh.getRange(1, 1, 1, RB_GWPP_HEAD.length).setValues([RB_GWPP_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); try { sh.hideSheet(); } catch (eH) { /* 넘어간다 */ } }
++  sh.getRange(sh.getLastRow() + 1, 1, rows.length, RB_GWPP_HEAD.length).setValues(rows.map(function (r) { return r.map(function (x) { return String(x == null ? '' : x).slice(0, 45000); }); }));
++}
++function gwppNow_() { return Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm:ss'); }
++function gwppFetch_(method, path, body) {
++  var o = { method: method, headers: gwprHeaders_(), muteHttpExceptions: true, followRedirects: true };
++  if (body !== undefined) o.payload = JSON.stringify(body);
++  var r = UrlFetchApp.fetch(gwpqOrigin_() + path, o), t = String(r.getContentText() || ''), j = null;
++  try { j = JSON.parse(t); } catch (e) { j = null; }
++  var hd = {}; try { hd = r.getAllHeaders ? r.getAllHeaders() : {}; } catch (eH) { hd = {}; }
++  return { code: r.getResponseCode(), text: t, json: j, allow: str_(hd.Allow || hd.allow || '') };
++}
++/** 응답에서 프로젝트 { id, code } */
++function gwppIdOf_(j) {
++  if (!j || typeof j !== 'object') return null;
++  var c = [j.data && j.data.project, j.data, j.project, j];
++  for (var i = 0; i < c.length; i++) { var x = c[i]; if (x && typeof x === 'object' && !Array.isArray(x) && str_(x.id || x.gwpId)) return { id: str_(x.id || x.gwpId), code: str_(x.code || x.projectCode || x.project_code) }; }
++  return null;
++}
++/** 실행판 샘플 탭에서 프로젝트마다 { name, brand, owner, req, makes, vendors, specs } */
++function gwppProjInfo_() {
++  var T = wkTab_(RB.SAMPLE_TAB), i = T.i, out = {};
++  var v = function (r, k) { var c = i[k]; return c == null ? '' : r[c]; };
++  T.rows.forEach(function (r) {
++    var pk = str_(v(r, '프로젝트ID')); if (!pk || GWPP_KEYS.indexOf(pk) < 0) return;
++    var p = out[pk] || (out[pk] = { name: '', brand: '', owner: {}, req: '', makes: {}, vendors: {}, specs: {} });
++    if (!p.name) p.name = str_(v(r, '품목명'));
++    if (!p.brand) p.brand = str_(v(r, '브랜드'));
++    if (str_(v(r, '담당자'))) p.owner[str_(v(r, '담당자'))] = 1;
++    var d = gwpsDay_(v(r, '요청일')); if (d && (!p.req || d < p.req)) p.req = d;
++    if (str_(v(r, '구성'))) p.makes[str_(v(r, '구성'))] = 1;
++    if (str_(v(r, '업체명'))) p.vendors[str_(v(r, '업체명'))] = 1;
++    if (str_(v(r, '사양'))) p.specs[str_(v(r, '사양'))] = 1;
++  });
++  return out;
++}
++function gwppLink_(pk, name, brand, gid, gcode, memo) {
++  var lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) throw new Error('연결 기록 잠금을 못 잡음');
++  try {
++    var done = gwpDone_(); if (done[gid]) return false;
++    var sh = gwpTab_(), now = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm');
++    sh.getRange(sh.getLastRow() + 1, 1, 1, RB_GWP_HEAD.length).setValues([[gid, gcode, asText_(pk), name, brand, '', now, 'system', memo]]);
++  } finally { lock.releaseLock(); }
++  try { CacheService.getScriptCache().remove('gwp:done'); } catch (eD) { /* 넘어간다 */ }
++  try { sampleProjLinksSave_('p:' + pk, { id: 'p:' + pk }, [gwpProps_().web + '/projects/' + encodeURIComponent(gid)], true); } catch (eL) { /* 링크만 못 붙임 */ }
++  return true;
++}
++function gwpPushOnce_() {
++  if (typeof gwpHasKey_ !== 'function' || !gwpHasKey_()) return;
++  var P = PropertiesService.getScriptProperties();
++  if (P.getProperty('rb.gwpPush1130')) return;
++  P.setProperty('rb.gwpPush1130', 'run ' + gwppNow_());          // 먼저 찍는다 — 도중에 멈춰도 다시 만들지 않게(두 번 만들기 막기)
++  var log = [], made = 0, linked = 0, failed = 0;
++  try {
++    // ① 설명 · 허용 방법(나중에 칸 맞추기용)
++    var doc = gwppFetch_('get', '/api/v1'), opt = gwppFetch_('options', '/api/v1/projects');
++    log.push([gwppNow_(), '', '', 'GET /api/v1', '', '', doc.code, doc.text.slice(0, 40000), '']);
++    log.push([gwppNow_(), '', '', 'OPTIONS /api/v1/projects', '', '', opt.code, 'allow=' + opt.allow + ' ' + opt.text.slice(0, 2000), '']);
++    // ② 이미 GWP 에 있는지(external_id · 같은 이름)
++    var lst = gwppFetch_('get', '/api/v1/projects?limit=500'), arr = [];
++    var j = lst.json; arr = Array.isArray(j) ? j : (j && (j.data || j.projects || j.items || j.results)) || [];
++    if (arr && arr.data && Array.isArray(arr.data)) arr = arr.data;
++    var byExt = {}, byName = {};
++    (Array.isArray(arr) ? arr : []).forEach(function (x) {
++      if (!x) return; var id = str_(x.id), ext = str_(x.external_id || x.externalId), nm = str_(x.title || x.gwp_name || x.name || x.product_name).replace(/\s+/g, '');
++      if (ext) byExt[ext] = { id: id, code: str_(x.code) }; if (nm) byName[nm] = { id: id, code: str_(x.code) };
++    });
++    log.push([gwppNow_(), '', '', 'GWP 프로젝트 목록', '', '', lst.code, '읽은 프로젝트 ' + (Array.isArray(arr) ? arr.length : 0), '']);
++    var info = gwppProjInfo_(), done = gwpDone_(), linkedPk = {};
++    Object.keys(done).forEach(function (g) { if (done[g].projKey) linkedPk[done[g].projKey] = 1; });
++    var form = null;      // 통한 본문 모양('a' · 'b') — 첫 건에서 정함
++    for (var k = 0; k < GWPP_KEYS.length; k++) {
++      var pk = GWPP_KEYS[k], p = info[pk];
++      if (!p) { log.push([gwppNow_(), pk, '', '건너뜀 — 샘플 탭에 없음', '', '', '', '', '']); continue; }
++      if (linkedPk[pk]) { log.push([gwppNow_(), pk, p.name, '건너뜀 — 이미 연결됨', '', '', '', '', '']); continue; }
++      var hit = byExt[pk] || byName[p.name.replace(/\s+/g, '')];
++      if (hit && hit.id) { var ok0 = gwppLink_(pk, p.name, p.brand, hit.id, hit.code, '실행판에서 보냄(f510) — GWP 에 이미 있어 연결만'); linked++; log.push([gwppNow_(), pk, p.name, ok0 ? '연결만(이미 있음)' : '이미 연결 기록 있음', hit.id, hit.code, '', '', '']); continue; }
++      var br = GWPP_BRAND[p.brand] || GWPP_BRAND[str_(p.brand).toUpperCase()] || (p.name.indexOf('히디프') > -1 ? 'HIDIF' : 'MEDITHERAPY');
++      var owners = Object.keys(p.owner).join('/'), makes = Object.keys(p.makes).join(' · '), vendors = Object.keys(p.vendors).join(' · ');
++      var memo = '실행판에서 보냄(프로젝트키 ' + pk + ') · 구매 담당 ' + (owners || '-') + (makes ? ' · 구성 ' + makes : '') + (vendors ? ' · 업체 ' + vendors : '');
++      var bodies = {
++        a: { title: p.name, gwp_name: p.name, brand: br, stage: 'sourcing', external_id: pk, requested_on: p.req || null, note: memo },
++        b: { productName: p.name, brand: br, status: 'sourcing', externalId: pk, requestedOn: p.req || null, otherRequests: memo }
++      };
++      var tries = form ? [form] : ['a', 'b'], got = null, last = null;
++      for (var t = 0; t < tries.length; t++) {
++        var res = gwppFetch_('post', '/api/v1/projects', bodies[tries[t]]); last = res;
++        var idc = (res.code >= 200 && res.code < 300) ? gwppIdOf_(res.json) : null;
++        log.push([gwppNow_(), pk, p.name, '만들기 시도 ' + tries[t] + (idc ? ' — 됨' : ' — 안 됨'), idc ? idc.id : '', idc ? idc.code : '', res.code, res.text.slice(0, 3000), JSON.stringify(bodies[tries[t]])]);
++        if (idc) { got = idc; form = tries[t]; break; }
++      }
++      if (got) { gwppLink_(pk, p.name, p.brand, got.id, got.code, '실행판에서 보냄(f510)'); made++; }
++      else { failed++; if (!form) { log.push([gwppNow_(), '', '', '멈춤 — 첫 건에서 두 본문 모두 거절(위 응답의 필수 칸을 보고 고쳐 다시)', '', '', last ? last.code : '', '', '']); break; } }
++    }
++  } catch (e) {
++    log.push([gwppNow_(), '', '', '오류: ' + e.message, '', '', '', String(e.stack || '').slice(0, 2000), '']);
++  }
++  try { gwppLog_(log); } catch (eL) { /* 넘어간다 */ }
++  P.setProperty('rb.gwpPush1130', 'done ' + gwppNow_() + ' · 만듦 ' + made + ' · 연결만 ' + linked + ' · 실패 ' + failed);
++  if (made + linked) { try { dropSampleCache_(); } catch (eC) { /* 넘어간다 */ } }
++}
+diff -ruN '--exclude=.clasp.json' /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/v1363/Journal.js /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn612/Journal.js
+--- /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/v1363/Journal.js	2026-11-30 01:07:43.860136015 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn612/Journal.js	2026-11-30 01:07:51.393729847 +0000
+@@ -457,6 +457,7 @@
+   jdm('gwpAttEnsure_');
+   try { if (typeof gwpLinksEnsure_ === 'function' && deployedBuildOk_()) gwpLinksEnsure_(); } catch (eGl) { try { console.log('GWP 링크 채우기 실패: ' + eGl.message); } catch (eGl2) { /* 넘어간다 */ } }
+   jdm('gwpLinksEnsure_');
++  try { if (typeof gwpPushOnce_ === 'function') gwpPushOnce_(); } catch (eGpp) { try { console.log('GWP 프로젝트 보내기 실패: ' + eGpp.message); } catch (eGpp2) { /* 넘어간다 */ } }      // f612: 진행 중 실행판 프로젝트 12건 GWP 로(한 번)
+   try { gwpPrefetch_(); } catch (eGp) { try { console.log('GWP 미리 받기 실패: ' + eGp.message); } catch (eGp2) { /* 넘어간다 */ } }
+   jdm('gwpPrefetch_');
+   try { gwpDebugDump_(); } catch (eGd) { try { console.log('GWP 점검 실패: ' + eGd.message); } catch (eGd2) { /* 넘어간다 */ } }
+diff -ruN '--exclude=.clasp.json' /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/v1363/PageHtml.html /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn612/PageHtml.html
+--- /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/v1363/PageHtml.html	2026-11-30 01:07:43.864136015 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn612/PageHtml.html	2026-11-30 01:07:51.372136461 +0000
+@@ -1914,7 +1914,7 @@
+   .qtpick { display: flex; gap: 8px; align-items: center; margin: 0 0 14px; }
+   .qtpick select { flex: 0 1 720px; min-width: 0; border: 1px solid var(--line); border-radius: 8px; height: 36px; padding: 0 10px; background: var(--surface); font-size: 13.5px; }
+   .rvsel { font-size: 11.5px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 1px 4px; margin-left: 4px; background: var(--surface); max-width: 110px; }
+-  .rvsel.qgood { border-color: #9fd3b4; background: #e5f4ec; } .rvsel.qbad { border-color: #f3c7c3; background: #fdecea; } .rvsel.qmid { border-color: #f1d49a; background: #fff6e0; }
++  .rvsel.qgood { border-color: #9fd3b4; background: #e5f4ec; } .rvsel.qbad { border-color: #f3c7c3; background: #fdecea; } .rvsel.qmid { border-color: #f1d49a; background: #fff6e0; } .rvsel.qcand, .rvtag.qcand { border-color: #9cc3ee; background: #e8f1fc; }
+   .rvtag { font-size: 11.5px; margin-left: 4px; }
+   /* 간트(일정) */
+   .gantt { font-size: 12.5px; }
+@@ -9128,7 +9128,7 @@
+   }
+ 
+   /* ---------- 회차 검토 결과(샘플 받은 뒤: 승인 · 수정 요청 · 재샘플 · 반려) ---------- */
+-  var RV_OPTS = ["승인", "수정 요청", "재샘플", "반려"];
++  var RV_OPTS = ["승인", "유력 후보", "수정 요청", "재샘플", "반려"];      // f510: 유력 후보(담당자 — 상태는 그대로 · 검토 표시만)
+   function rvKey(q) { return q.sid ? String(q.sid) : "r" + q.row; }
+   function rvOf(row, q) { return sInfo(row, "rv")[rvKey(q)] || null; }
+   /** 검토 승인 → 그 회차 상태를 채택으로(시트 상태도) */
+@@ -9148,7 +9148,7 @@
+   function rvBox(q) {
+     var row = rowById(currentId); if (!row || mode !== "sample") return "";
+     var r = rvOf(row, q), ro = DATA && DATA.canEdit === false;
+-    var tagc = r ? { "승인": "qgood", "반려": "qbad" }[r.res] || "qmid" : "";
++    var tagc = r ? { "승인": "qgood", "반려": "qbad", "유력 후보": "qcand" }[r.res] || "qmid" : "";
+     if (r && ro) return '<span class="rvtag ' + tagc + '" title="' + esc((r.note || "") + " · " + (r._at || "") + " " + (r._by || "")) + '">검토 ' + esc(r.res) + "</span>";
+     if (ro) return "";
+     return '<select class="rvsel ' + tagc + '" data-rvsel="' + esc(rvKey(q)) + '" title="' + esc(r ? "검토 결과 " + r.res + (r.note ? " — " + r.note : "") + " · " + (r._at || "") + " " + (r._by || "") : "받은 샘플 검토 결과(승인하면 그 회차가 채택으로 바뀝니다 · 디자인 · 품질) — 승인 · 수정 요청 · 재샘플 · 반려") + '">' +
+@@ -9987,7 +9987,7 @@
+     var row = rowById(currentId); if (!row) return;
+     var res = el.value, note = "";
+     if (res.charAt(0) === "@") { el.disabled = true; rvRoundSet(row, el.dataset.rvsel, res, function (ok) { if (!ok) renderRun(); }); return; }
+-    if (res && res !== "승인") { note = prompt(res + " — 내용(무엇을 고칠지 · 이유)을 적어 주세요", ""); if (note === null) { renderRun(); return; } }
++    if (res && res !== "승인") { note = prompt(res === "유력 후보" ? "유력 후보 — 메모(선택 · 왜 유력한지)" : res + " — 내용(무엇을 고칠지 · 이유)을 적어 주세요", ""); if (note === null) { renderRun(); return; } }
+     if (!res && !confirm("이 회차의 검토 결과를 지울까요?")) { renderRun(); return; }
+     el.disabled = true;
+     var rvk = el.dataset.rvsel, rid = row.id;
