@@ -1,0 +1,162 @@
+--- /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn612/PageHtml.html	2026-11-30 01:07:51.372136461 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn613/PageHtml.html	2026-11-30 01:13:39.320157144 +0000
+@@ -3233,7 +3233,8 @@
+     var p = document.getElementById("savepill");
+     if (!p) { p = document.createElement("div"); p.id = "savepill"; p.className = "savepill"; p.setAttribute("role", "status"); document.body.appendChild(p); }
+     clearTimeout(savePill._t);
+-    if (saveQueue > 0) { p.textContent = "저장 중…" + (saveQueue > 1 ? " (" + saveQueue + ")" : ""); p.className = "savepill on"; }
++    var vq = saveQueue - (busy._k || 0);      // f613: 저장이 끝난 뒤 시트 맞추기(kick)는 '저장 중'으로 안 보임 — 다시 읽기만 막는다
++    if (vq > 0) { p.textContent = "저장 중…" + (vq > 1 ? " (" + vq + ")" : ""); p.className = "savepill on"; }
+     else if (savePill._fail) {
+       // 저장 중에 서버가 거절한 게 있으면 '저장됨'이 아니라 '저장 안 됨'(예전: 실패해도 '저장됨'이 떠서 된 줄 알았다)
+       p.textContent = "저장 안 됨 — " + String(savePill._fail).slice(0, 80); p.className = "savepill on fail"; savePill._fail = "";
+@@ -3248,6 +3249,8 @@
+    * light = 진행 기록만 바꾸는 저장(체크 · 메모 · 날짜 · 변경 여부 · 추가 버튼). 서버 응답으로 화면이 이미 맞으므로
+    * 끝난 뒤 시트 전체를 다시 읽지 않는다(예전에는 체크 하나에도 1.5초 뒤 전체를 다시 읽어 서버 잠금을 잡았다).
+    */
++  /** f613: 직접 저장 뒤 '지금 맞추기'(kick) — 저장은 이미 끝났으므로 '저장 중' 표시 · 창 닫기 경고 없이 다시 읽기만 막는다 */
++  function kickHold(on) { busy._k = Math.max(0, (busy._k || 0) + (on ? 1 : -1)); busy(on, true); }
+   function busy(on, light) {
+     saveQueue += on ? 1 : -1;
+     if (saveQueue < 0) saveQueue = 0;
+@@ -15711,8 +15714,8 @@
+         noteRpc("rb_od_edit", { p_args: { id: ex.id, row: Number(args[0]) || 0, ord: ord, patch: patch } },
+           function (v) {
+             ok(v);
+-            busy(true, true);
+-            var odBusy = true, odFree = function () { if (odBusy) { odBusy = false; busy(false); } };      // f485: 답이 끝내 없어도 3분 뒤 '저장 중'을 푼다(105분 멈춤)
++            kickHold(true);
++            var odBusy = true, odFree = function () { if (odBusy) { odBusy = false; kickHold(false); } };      // f485: 답이 끝내 없어도 3분 뒤 '저장 중'을 푼다(105분 멈춤)
+             setTimeout(odFree, 180000);
+             var odTry = 0, odKick = function () {
+               gsr().withSuccessHandler(function (k) {
+@@ -15724,7 +15727,7 @@
+                 if (qp) { try { delete LN_CACHE[ex.id]; var rq = rowById(ex.id); if (rq && currentId === ex.id && typeof lnLoad === "function") lnLoad(rq); toast("수량 · 단가에 맞춰 지급 줄 · AP 를 고쳤습니다(AP 는 1~2분 뒤)"); } catch (eL) { /* 다음 읽기 때 */ } }      // f347: 지급 줄은 서버(editOrder_)가 따라 고침 — 다시 읽기
+               }).withFailureHandler(function () { if (odTry < 6) { odTry++; setTimeout(odKick, 15000); } else odFree(); }).apiOrderKick();
+             };
+-            try { odKick(); } catch (eK) { busy(false); }
++            try { odKick(); } catch (eK) { odFree(); }
+           },
+           function (e, useGas) { if (useGas || !e || /RB_FALLBACK/.test(String(e.message || ""))) gas(); else fail(e); });
+       });
+@@ -16311,8 +16314,8 @@
+   var BKK = { on: false, again: false };
+   function bomKick() {
+     if (BKK.on) { BKK.again = true; return; }
+-    BKK.on = true; busy(true, true);
+-    var endOk = false, end = function () { if (endOk) return; endOk = true; BKK.on = false; busy(false); if (BKK.again) { BKK.again = false; bomKick(); } };
++    BKK.on = true; kickHold(true);
++    var endOk = false, end = function () { if (endOk) return; endOk = true; BKK.on = false; kickHold(false); if (BKK.again) { BKK.again = false; bomKick(); } };
+     setTimeout(end, 120000);      // f485
+     try {
+       gsr().withSuccessHandler(function (k) {
+@@ -16451,13 +16454,13 @@
+   function pgKick() {
+     if (PGK.on) { PGK.again = true; return; }
+     if (PGK.t) return;
+-    busy(true, true);
++    kickHold(true);
+     PGK.t = setTimeout(function () {
+       PGK.t = null; PGK.on = true;
+       var done = false, end = function (k) {
+         if (done) return; done = true; PGK.on = false;
+-        if (k && k.left > 0 && PGK.n < 12) { PGK.n++; busy(false); setTimeout(function () { pgKick(); }, 8000); return; }
+-        PGK.n = 0; busy(false);
++        if (k && k.left > 0 && PGK.n < 12) { PGK.n++; kickHold(false); setTimeout(function () { pgKick(); }, 8000); return; }
++        PGK.n = 0; kickHold(false);
+         if (PGK.again) { PGK.again = false; pgKick(); return; }
+         lastSync = 0; setTimeout(revalidate, 300); rbNotesSoon();
+       };
+@@ -16497,8 +16500,8 @@
+   var PDK = { on: false, again: false };
+   function pdKick() {
+     if (PDK.on) { PDK.again = true; return; }
+-    PDK.on = true; busy(true, true);
+-    var end = function () { if (!PDK.on) return; PDK.on = false; busy(false); if (PDK.again) { PDK.again = false; pdKick(); return; } lastSync = 0; setTimeout(revalidate, 300); rbNotesSoon(); };
++    PDK.on = true; kickHold(true);
++    var end = function () { if (!PDK.on) return; PDK.on = false; kickHold(false); if (PDK.again) { PDK.again = false; pdKick(); return; } lastSync = 0; setTimeout(revalidate, 300); rbNotesSoon(); };
+     setTimeout(end, 30000);
+     try { gsr().withSuccessHandler(end).withFailureHandler(end).apiPdKick(); } catch (e) { end(); }
+   }
+@@ -16519,9 +16522,9 @@
+   var POK = { on: false, again: false, n: 0 };
+   function poKick() {
+     if (POK.on) { POK.again = true; return; }
+-    POK.on = true; busy(true, true);
++    POK.on = true; kickHold(true);
+     var done = false, end = function (k) {
+-      if (done) return; done = true; POK.on = false; busy(false);
++      if (done) return; done = true; POK.on = false; kickHold(false);
+       if (k && k.left > 0 && POK.n < 6) { POK.n++; setTimeout(poKick, 8000); return; }
+       POK.n = 0;
+       if (POK.again) { POK.again = false; poKick(); return; }
+@@ -16539,10 +16542,10 @@
+   function pjKick() {
+     if (PJK.on) { PJK.again = true; return; }
+     if (PJK.t) return;
+-    busy(true, true);
++    kickHold(true);
+     PJK.t = setTimeout(function () {
+       PJK.t = null; PJK.on = true;
+-      var endOk = false, end = function () { if (endOk) return; endOk = true; PJK.on = false; busy(false); if (PJK.again) { PJK.again = false; pjKick(); } };
++      var endOk = false, end = function () { if (endOk) return; endOk = true; PJK.on = false; kickHold(false); if (PJK.again) { PJK.again = false; pjKick(); } };
+       setTimeout(end, 120000);      // f485: 답이 끝내 없어도 2분 뒤 '저장 중'을 푼다(11/13 105분 멈춤 · 그동안 다시 읽기도 막힘)
+       try {
+         gsr().withSuccessHandler(function (k) {
+@@ -27275,7 +27278,7 @@
+         (!$("bomv").hidden && BV && (bvDirtyN() || bvNewFormUsed())) ||
+         (mode === "sample" && !!(TLEDIT || VREQ || RCVEDIT));
+     } catch (eU) { unsaved = false; }
+-    if (pendMemo || clSent || saveQueue > 0 || GSR_PEND > 0 || (LN && LN.dirty) || unsaved) { e.preventDefault(); e.returnValue = ""; }      // f503: 다시 보내는 중인 저장(GSR_PEND)도 — 창을 닫으면 그 저장이 사라진다
++    if (pendMemo || clSent || saveQueue - (busy._k || 0) > 0 || GSR_PEND > 0 || (LN && LN.dirty) || unsaved) { e.preventDefault(); e.returnValue = ""; }      // f503: 다시 보내는 중인 저장(GSR_PEND)도 — 창을 닫으면 그 저장이 사라진다
+   });
+ 
+   /* ================= 내 메모장(2026-11-10 담당자) — 로그인 계정마다 따로 · 노션 같은 블록 편집 =================
+--- /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn612/GwpPush.js	2026-11-30 01:08:15.778004535 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn613/GwpPush.js	2026-11-30 01:14:23.155086119 +0000
+@@ -1,6 +1,6 @@
+ /* ------------------------------------------------------------------
+    f510(2026-11-30 담당자: "GWP 에 없는 실행판 프로젝트 — 진행 중만 넣어"): 실행판에서만 만든 샘플 프로젝트(진행 중 12건)를 GWP 프로젝트로 만들고 연결한다.
+-   · 한 번만(스크립트 속성 rb.gwpPush1130 — 시작하자마자 찍어 두 번 안 돎) · 1분 작업이 부른다(회사용만 · GWP 키 있을 때).
++   · 한 번만(스크립트 속성 rb.gwpPush1130b — 시작하자마자 찍어 두 번 안 돎) · 1분 작업이 부른다(회사용만 · GWP 키 있을 때).
+    · 먼저 GWP 프로젝트 목록(/api/v1/projects)에서 external_id(실행판 프로젝트키) 또는 같은 이름이 있으면 새로 만들지 않고 연결만.
+    · 새로 만들기: POST /api/v1/projects — 본문 모양을 모르니 두 가지(snake_case · camelCase)를 차례로. 첫 건에서 둘 다 거절되면 멈추고 응답을 남긴다.
+    · 만든 뒤: _실행판_GWP연동 탭에 한 줄(메모 '실행판에서 보냄') + 프로젝트 링크. 그 뒤 업체별 샘플 · 일정은 GwpSync.js 보내기가 채운다.
+@@ -64,14 +64,13 @@
+ function gwpPushOnce_() {
+   if (typeof gwpHasKey_ !== 'function' || !gwpHasKey_()) return;
+   var P = PropertiesService.getScriptProperties();
+-  if (P.getProperty('rb.gwpPush1130')) return;
+-  P.setProperty('rb.gwpPush1130', 'run ' + gwppNow_());          // 먼저 찍는다 — 도중에 멈춰도 다시 만들지 않게(두 번 만들기 막기)
++  if (P.getProperty('rb.gwpPush1130b')) return;
++  P.setProperty('rb.gwpPush1130b', 'run ' + gwppNow_());          // 먼저 찍는다 — 도중에 멈춰도 다시 만들지 않게(두 번 만들기 막기)
+   var log = [], made = 0, linked = 0, failed = 0;
+   try {
+     // ① 설명 · 허용 방법(나중에 칸 맞추기용)
+-    var doc = gwppFetch_('get', '/api/v1'), opt = gwppFetch_('options', '/api/v1/projects');
+-    log.push([gwppNow_(), '', '', 'GET /api/v1', '', '', doc.code, doc.text.slice(0, 40000), '']);
+-    log.push([gwppNow_(), '', '', 'OPTIONS /api/v1/projects', '', '', opt.code, 'allow=' + opt.allow + ' ' + opt.text.slice(0, 2000), '']);
++    // f613: Apps Script UrlFetchApp 는 OPTIONS 를 못 보낸다(f612 첫 실행이 여기서 멈춤 — 아무것도 안 만듦) → GET 설명만, 실패해도 계속
++    try { var doc = gwppFetch_('get', '/api/v1'); log.push([gwppNow_(), '', '', 'GET /api/v1', '', '', doc.code, doc.text.slice(0, 40000), '']); } catch (eDoc) { log.push([gwppNow_(), '', '', 'GET /api/v1 오류', '', '', '', String(eDoc && eDoc.message || eDoc), '']); }
+     // ② 이미 GWP 에 있는지(external_id · 같은 이름)
+     var lst = gwppFetch_('get', '/api/v1/projects?limit=500'), arr = [];
+     var j = lst.json; arr = Array.isArray(j) ? j : (j && (j.data || j.projects || j.items || j.results)) || [];
+@@ -112,6 +111,6 @@
+     log.push([gwppNow_(), '', '', '오류: ' + e.message, '', '', '', String(e.stack || '').slice(0, 2000), '']);
+   }
+   try { gwppLog_(log); } catch (eL) { /* 넘어간다 */ }
+-  P.setProperty('rb.gwpPush1130', 'done ' + gwppNow_() + ' · 만듦 ' + made + ' · 연결만 ' + linked + ' · 실패 ' + failed);
++  P.setProperty('rb.gwpPush1130b', 'done ' + gwppNow_() + ' · 만듦 ' + made + ' · 연결만 ' + linked + ' · 실패 ' + failed);
+   if (made + linked) { try { dropSampleCache_(); } catch (eC) { /* 넘어간다 */ } }
+ }
+--- /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn612/Code.js	2026-11-30 01:07:51.396725018 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn613/Code.js	2026-11-30 01:13:46.044775703 +0000
+@@ -2018,7 +2018,7 @@
+ }
+ /** p = 진행 기록(체크 · 날짜) · l = 지급 줄 · r = 발주 DB(시트) — 화면은 바뀐 것만 다시 읽는다 */
+ /** 화면 코드 판 번호. 화면(브라우저 쪽) 코드를 바꿔 배포할 때마다 올린다 — 열어 둔 옛 화면에 새로고침 안내가 뜬다. */
+-var RB_BUILD = '2026-11-30f612';      // 2026-11-23 점검 수정 반영
++var RB_BUILD = '2026-11-30f613';      // 2026-11-23 점검 수정 반영
+ /** f189: Supabase 사본(지급 · 샘플 · 마감 · 이슈 등)은 사본 칸 모양이 바뀐 판 뒤에 만든 것이면 믿는다 — 예전엔 배포마다(판이 바뀌면) 사본을 버려
+  *  누가 화면을 다시 열고 1분 작업이 전체 맞추기를 할 때까지 저장이 느린 예전 길로 갔다(하루 배포가 잦아 5~9초 저장이 이어짐). 시트가 앞섰는지는 dirty · 지문이 따로 본다. */
+ var RB_MIRROR_MIN_N = 150;
