@@ -1,0 +1,877 @@
+diff -ruN -x .clasp.json cn618/Code.js cn620/Code.js
+--- cn618/Code.js	2026-11-30 05:58:07.421164074 +0000
++++ cn620/Code.js	2026-11-30 06:04:15.610112615 +0000
+@@ -105,6 +105,8 @@
+       if (mcB && (mcB.tok || mcB.sess)) inj += '<script>window.__MC_SB=' + JSON.stringify(mcB).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') + ';</script>';
+     }
+   } catch (errMc) { /* 화면이 예전처럼 받는다 */ }
++  // f614: 첫 화면 · 다시 읽기를 화면이 Supabase 사본 + 서버 함수 원본으로(MaBoot.js · 회사만) — 나 · 읽기 열쇠 · 묶음
++  if (typeof maDocInject_ === 'function') { try { inj += maDocInject_(); maBuildMark_(); } catch (eMa) { /* 예전 길 */ } }
+   // 문자열 치환은 inj 안의 $' · $& 등(사용자 메모)을 특수 패턴으로 읽는다 — 자리를 찾아 그대로 끼운다(2026-11-23 점검)
+   var hAt = page.indexOf('</head>');
+   page = hAt > -1 ? page.slice(0, hAt) + inj + page.slice(hAt) : inj + page;
+@@ -2025,7 +2027,7 @@
+ }
+ /** p = 진행 기록(체크 · 날짜) · l = 지급 줄 · r = 발주 DB(시트) — 화면은 바뀐 것만 다시 읽는다 */
+ /** 화면 코드 판 번호. 화면(브라우저 쪽) 코드를 바꿔 배포할 때마다 올린다 — 열어 둔 옛 화면에 새로고침 안내가 뜬다. */
+-var RB_BUILD = '2026-11-30f618';      // 2026-11-23 점검 수정 반영
++var RB_BUILD = '2026-11-30f620';      // 2026-11-23 점검 수정 반영
+ /** f189: Supabase 사본(지급 · 샘플 · 마감 · 이슈 등)은 사본 칸 모양이 바뀐 판 뒤에 만든 것이면 믿는다 — 예전엔 배포마다(판이 바뀌면) 사본을 버려
+  *  누가 화면을 다시 열고 1분 작업이 전체 맞추기를 할 때까지 저장이 느린 예전 길로 갔다(하루 배포가 잦아 5~9초 저장이 이어짐). 시트가 앞섰는지는 dirty · 지문이 따로 본다. */
+ var RB_MIRROR_MIN_N = 150;
+@@ -2926,6 +2928,7 @@
+   try { CacheService.getScriptCache().remove(key + ':n'); } catch (e) { /* 무시 */ }
+   // 설정 · 단계(meta:) · 발주 목록(rows:) 캐시는 세대 번호도 올린다 — 그 전에 시트를 읽기 시작한 느린 길이 옛 값을 다시 담지 않게(cacheGenSame_)
+   if (/^(meta|rows):/.test(String(key))) cacheGenBump_(String(key).split(':')[0]);
++  if (typeof mbCdBump_ === 'function') { try { mbCdBump_(key); } catch (eMb) { /* 넘어간다 */ } }      // f614(mb): 읽기 사본도 버림(MbSnap.js)
+   if (typeof RB_ITEM !== 'undefined' && key === RB_ITEM.CACHE) { try { CacheService.getScriptCache().put('sb:itemDirty', '1', 21600); } catch (eI) { /* 10분 맞추기가 */ } }      // f316: 품목 DB 바뀜 → 1분 안에 Supabase 사본(화면 직접 읽기)
+ }
+ /** 캐시 세대 번호(kind = 'meta' | 'rows') — 버릴 때마다 바뀐다 */
+@@ -2934,6 +2937,7 @@
+ }
+ function cacheGenBump_(kind) {
+   try { CacheService.getScriptCache().put(kind + ':gen', String(Date.now()) + ':' + Math.random().toString(36).slice(2, 8), 21600); } catch (e) { /* 넘어간다 */ }
++  if (kind === 'meta' && typeof maMetaBump_ === 'function') maMetaBump_();      // f614: 설정 · 단계가 바뀜 — 화면 직접 읽기가 옛 설정 사본을 쓰지 않게(1분 작업이 새 사본)
+ }
+ /** 읽기 시작할 때 본 세대(g0)가 그대로인가 — 그 사이 누가 버렸으면 false(옛 값을 담지 않는다) */
+ function cacheGenSame_(kind, g0) {
+diff -ruN -x .clasp.json cn618/Journal.js cn620/Journal.js
+--- cn618/Journal.js	2026-11-30 05:57:12.363154156 +0000
++++ cn620/Journal.js	2026-11-30 06:03:09.051748751 +0000
+@@ -539,6 +539,7 @@
+   try { if (typeof odConfPublish_ === 'function') { odConfPublish_(false); odDirectSelfTest_(); } } catch (eOdx) { try { console.log('발주 수정 직접 저장 설정 실패: ' + eOdx.message); } catch (eOdx2) { /* 다음 1분에 */ } }      // f497
+   jdm('pgxDrainIn_');
+   try { if (typeof sm2Tick_ === 'function') sm2Tick_(); } catch (eSm2) { /* 다음 1분에 */ }
++  try { if (typeof maTick_ === 'function') maTick_(); } catch (eMa) { /* 다음 1분에 */ }      // f614: 화면 직접 첫 화면 표시(rb_conf maConf)
+   try { if (typeof matDbTick_ === 'function') matDbTick_(); } catch (eMi) { /* 다음 1분에 */ }      // BOM 자재 입고 — 켜기(자체 시험 · 시트에서 옮김) · 시트 사본 맞추기
+   jdm('matDbTick_');      // f497: 샘플 직접 저장 2 — 켜짐 · 자체 시험 · 뒤처리(보기 탭 · 보관)
+   // 2026-11-02 담당자(전체가 느리다): 첫 화면 목록 · 오늘 보고서 미리 준비를 10분 작업에서 1분 작업으로도 —
+@@ -549,6 +550,8 @@
+     if (hh >= 6 && hh < 24 && deployedBuildOk_()) { RB_EDITOR_OK = true; warmBoot_(); dailyWarm_(); warmMisc_(); }      // f171: 6~24시(예전 7~21시 — 21시 넘어 열면 서버가 식어 첫 화면 10초)
+   } catch (eWm) { try { console.log('1분 미리 준비 실패: ' + eWm.message); } catch (eWm2) { /* 넘어간다 */ } }
+   jdm('warmBoot_');      // f484: 예전엔 이 시간이 'schedDump_' 로 찍혔다
++  try { if (typeof mbSnapTick_ === 'function' && deployedBuildOk_()) mbSnapTick_(); } catch (eMb) { try { PropertiesService.getScriptProperties().setProperty('rb.mbSnapErr', new Date().toISOString() + ' ' + String(eMb && eMb.message || eMb).slice(0, 200)); } catch (eMb2) { /* 넘어간다 */ } }      // f614(mb): 읽기 사본(미리 계산 → Supabase)
++  jdm('mbSnapTick_');
+   // 데이터 점검(Audit.js · 읽기만) — 1시간에 한 번 · 한 번에 25초 안(남으면 다음 1분에 이어서) → 요약 파일 '데이터 점검' 탭.
+   // 맞추기 · 장부 옮기기 뒤에 둔다(대기열이 비어 있어야 Supabase 사본과 시트를 칸 단위로 비교한다)
+   // f484: schedDump_(f167 일회성 덤프)는 판이 바뀔 때마다 발주 DB · 지급 줄 전체를 다시 읽어(20초+) 뺐다. 필요하면 편집기에서 schedDump_ 를 직접 실행.
+@@ -598,6 +601,7 @@
+     // f260: 회신 · 발주 → GWP 는 1분 작업(gwpOutTick_)으로 옮겼다 — 여기선 새 판을 열 때까지 쉬어 한 번도 안 돌았다
+     try { archiveMonthly_(); } catch (eAr) { try { console.error('기록 보관 실패: ' + eAr.message); } catch (e9) { /* 넘어간다 */ } }      // 기록 탭 12개월 지난 줄 → 기록 보관 파일(한 달에 한 번 · 새벽)      // 세트 구성 완제품 줄에 통으로 든 단품 합계 → 그 제품 줄 값
+   }
++  if (depOk && typeof maDeepTick_ === 'function') maDeepTick_();      // f614: 예전 화면의 10분 '통째로 다시 읽기'(정리 쓰기)를 서버가 한 번
+   if (typeof warmBom_ === 'function') warmBom_();
+   if (typeof warmStock_ === 'function') warmStock_();     // 재고시트 입고예정(25분마다)
+   if (typeof dailyWarm_ === 'function') dailyWarm_();             // 일일보고: 근무 시간엔 5분마다 미리 계산(열 때 바로)
+diff -ruN -x .clasp.json cn618/MaBoot.js cn620/MaBoot.js
+--- cn618/MaBoot.js	1970-01-01 00:00:00.000000000 +0000
++++ cn620/MaBoot.js	2026-11-30 06:03:22.055035151 +0000
+@@ -0,0 +1,301 @@
++/**
++ * ============================================================
++ * f614(안) 첫 화면 · 다시 읽기를 서버 없이 — 화면이 Supabase 사본으로 '서버와 같은 결과'를 만든다(회사만)
++ * ------------------------------------------------------------
++ * 예전: 첫 화면 · 다시 읽기(apiBootstrap · apiProgressOnly · apiLinesOnly · apiGetLines)는 Apps Script 를 불러 3~8초.
++ * 이제: 화면이 rb_ma_boot(SQL m200 · 읽기 JWT)로 발주 DB · 진행 · 지급 · 샘플 사본 줄과 이 파일이 올린 표시(rb_conf 'maConf')를
++ *       한 번에(한 스냅숏) 받고, **서버 코드 그대로**(doGet 이 함수 원본을 toString 으로 HTML 에 넣는다 — maBundle_)를
++ *       브라우저에서 돌려 같은 결과 객체를 만든다. 손으로 베낀 사본이 없으니 서버 함수를 고치면 화면도 그대로 따라간다.
++ *  · 서버 입출력(시트 · 속성 · 캐시 · 잠금 · Supabase)은 화면이 흉내 낸다(maRt): 시트는 Supabase 사본(흉내 탭 — 서버의 첫 화면 읽기 RB_READ_SB 와 같은 길),
++ *    스크립트 속성 · 캐시는 이 파일이 올린 목록(MA_PROPS · MA_CACHE)만, 그 밖의 시트 열기 · 잠금 · 쓰기 · 외부 호출을 하려 하면
++ *    '서버 길' 표시(MA_FALLBACK) → 화면은 예전처럼 서버를 부른다(그 서버가 정리 쓰기를 한다).
++ *  · 서버로 남는 조건(표시 maConf.on · rb_ma_boot 의 off): 그 탭 Supabase 먼저 꺼짐 · 시트 앞섬(dirty) · 사본 없음/다른 판 · 머리글 다름 ·
++ *    진행 장부(pgJ)에 그 모드 건 · 설정 · 단계가 방금 바뀜(maMetaGen) · 표시가 10분 넘게 안 올라옴 · 브라우저 시간대가 서울이 아님 ·
++ *    정리 쓰기가 필요한 경우(진행 기록 옮기기 · 담당 칸 맞추기 · 실행판ID 겹침/빈칸 · 샘플 ID · 갈라진 샘플 진행 기록).
++ *  · 정리 쓰기(진행 기록 옮기기 · 입고일정 변경 초기화 · 품의번호 자동 상신)는 예전엔 화면이 10분마다 부르던 '통째로 다시 읽기'가 했다 →
++ *    10분 작업 maDeepTick_ 이 같은 apiBootstrap(1) 을 서버에서 한 번(서버 전체 10분에 한 번 — 예전 rows:deepAt 규칙 그대로).
++ * ============================================================
++ */
++
++/** 묶음에 넣을 뿌리 함수(화면이 부르는 것) — 여기서 닿는 서버 함수 · 상수를 원본 그대로 넣는다 */
++var MA_ROOTS = ['maBootCore_', 'maProgOnly_', 'maLinesOnly_', 'maGetLines_'];
++/** 화면이 같은 이름으로 대신 주는 함수(서버 입출력) — 묶음에 넣지 않는다 */
++var MA_STUBS = ['sbKey_', 'sbUrl_', 'sbGetAllRaw_', 'sbFetch_', 'sbRpc_', 'sbFetchAllRetry_', 'sbHttp_', 'sbSql_', 'readExtras_', 'slackNewCodeHook_', 'buildAge_',
++  'lockWhoMark_', 'appendHist_', 'appendHistRows_', 'writeAudits_', 'bumpVer_', 'flushVer_', 'sbVerPut_', 'pgConfPublish_', 'pdConfPublish_', 'lnGatePublish_',
++  'sm2ConfPublish_', 'odConfPublish_', 'maConfPublish_', 'maMetaBump_',
++  // 쓰기 길(막이) — 화면은 부르면 '서버 길'(읽기에서 불릴 일이 없지만, 불리면 서버가 하게)
++  'drainJournal_', 'tvVirtualCommit_', 'pgxDrainIn_', 'pdxDrainIn_', 'podbDrain_', 'podbDefer_', 'sampleRepDrain_', 'tvRepApply_', 'tvRepDrain_', 'lnPostApply_',
++  'syncOrderFromLines_', 'linesRepDrain_', 'lnDbDrainIn_', 'lnDbDrainIn0_', 'smDbDrainIn_', 'smDbDrainIn0_', 'sampleRepApply_', 'linesRepApply_', 'tvMerge3_',
++  'lowerStatesLocked_', 'bumpStatesLocked_', 'triggerEnsure_', 'writeOwnerCells_', 'writeProgRows_', 'autoSubmit_', 'etaResets_', 'pjDrainIn_', 'apRebuildLater_', 'tvDirty_'];
++/** 화면 흉내 서비스(Apps Script 전역) */
++var MA_SVC = ['Utilities', 'CacheService', 'PropertiesService', 'LockService', 'SpreadsheetApp', 'Session', 'UrlFetchApp', 'ScriptApp', 'HtmlService',
++  'ContentService', 'DriveApp', 'MailApp', 'GmailApp', 'Logger', 'console', 'XmlService', 'Drive', 'DocumentApp'];
++/** 화면에 내리는 스크립트 속성(이름 그대로 · 이것만) — 비밀값(SB_KEY · SB_JWT · SB_PAT · 슬랙 주소)은 절대 넣지 않는다 */
++var MA_PROPS = ['SB_PODB_FIRST', 'SB_LINES_FIRST', 'SB_SAMPLE_FIRST', 'SB_PG_FIRST', 'SB_SP_FIRST', 'SB_PODB_LATER', 'SB_ISSUE_FIRST', 'SB_QUAL_FIRST', 'SB_BLINK_FIRST',
++  'rb.pdHead', 'rb.pddirty', 'rb.pdmirror', 'rb.pgdirty', 'rb.pgmirror', 'rb.spdirty', 'rb.spmirror', 'rb.lndirty', 'rb.lnmirror', 'rb.smdirty', 'rb.smmirror',
++  'rb.unadopt2', 'rb.sbMig', 'rb.buildDeployed', 'rb.buildSeen', 'rb.steps.v2', 'rb.pgDirect', 'rb.pdDirect', 'rb.poPendSb'];
++var MA_PROP_DENY = /^(SB_KEY|SB_JWT|SB_PAT|SB_ANON)$|slack|hook|secret|token|key$/i;
++/** 화면에 내리는 서버 캐시(열쇠) — 서버 첫 화면이 같은 값을 쓰는 것만(머리글 · 설정) */
++function maCacheKeys_() { return [metaKey_('po'), metaKey_('sample'), 'hdr:status:v4', 'keycols:v4:status']; }
++/** 묶음 상태 변수 — 실행 중 바뀐 값 대신 처음 값(doGet 이 앞서 무엇을 읽었든) */
++var MA_RESET = { RB_SS: 'null', RB_SHEETS: 'null', RB_COLS_MEMO: 'null', RB_KEYCOLS_MEMO: '{}', RB_READ_SB: 'false', RB_READ_SHIMS: '{}', RB_BOOT_CAP: 'false',
++  RB_TV_DEFS: 'null', RB_TVS: '{}', RB_TVX: 'null', RB_SBL: 'null', RB_SBS: 'null', RB_PDL: 'null', RB_LV: 'null', RB_SV: 'null', RB_TZ: 'null', RB_EDITOR_OK: 'false',
++  RB_ME_AS: "''", RB_SCOL_RUN: 'null', RB_PD_W: 'null', RB_PD_WATCH: '{}', RB_LOCK_OBJ: 'null', RB_IS_BG: 'false', RB_V2_DONE: 'null', RB_ACT: 'null' };
++var MA_SRC_V = 'ma1';
++/** JS 내장 전역(묶음에 넣지 않는다 — 브라우저에도 있다) */
++var MA_JS_BUILTIN = ('globalThis Infinity NaN undefined eval isFinite isNaN parseFloat parseInt decodeURI decodeURIComponent encodeURI encodeURIComponent escape unescape ' +
++  'Object Function Array Number Boolean String Symbol BigInt Date RegExp Error EvalError RangeError ReferenceError SyntaxError TypeError URIError AggregateError ' +
++  'Promise Proxy Reflect Map Set WeakMap WeakSet WeakRef FinalizationRegistry JSON Math Intl Atomics ArrayBuffer SharedArrayBuffer DataView ' +
++  'Int8Array Uint8Array Uint8ClampedArray Int16Array Uint16Array Int32Array Uint32Array Float32Array Float64Array BigInt64Array BigUint64Array ' +
++  'WebAssembly arguments this Blob Browser Charts CardService DataStudioApp FormApp GroupsApp LanguageApp Maps SitesApp SlidesApp CalendarApp ContactsApp Jdbc MimeType').split(' ');      // 묶음 모양이 바뀌면 올린다(캐시 열쇠)
++
++function maGlobal_() { return (function () { return this; })(); }      // eslint-disable-line no-invalid-this
++
++/** 이름 찾기용 — 주석 · 글자(따옴표 안) · 정규식 안을 빼고 코드만(주석에 적힌 함수 이름까지 묶음에 넣지 않게). '.이름'(속성)도 뺀다 */
++function maCodeOnly_(s) {
++  s = String(s); var out = '', i = 0, n = s.length, prev = '';
++  while (i < n) {
++    var c = s.charAt(i), d = s.charAt(i + 1);
++    if (c === '/' && d === '/') { while (i < n && s.charAt(i) !== '\n') i++; continue; }
++    if (c === '/' && d === '*') { var e = s.indexOf('*/', i + 2); i = e < 0 ? n : e + 2; out += ' '; continue; }
++    if (c === "'" || c === '"' || c === '`') { i++; while (i < n && s.charAt(i) !== c) { if (s.charAt(i) === '\\') i++; i++; } i++; out += ' "" '; prev = '"'; continue; }
++    if (c === '/' && /^$|[(,=:[!&|?{};+\-*%<>~^]$/.test(prev)) {      // 정규식
++      i++; var cls = false;
++      while (i < n) { var x = s.charAt(i); if (x === '\\') { i += 2; continue; } if (x === '[') cls = true; else if (x === ']') cls = false; else if (x === '/' && !cls) break; else if (x === '\n') break; i++; }
++      i++; while (i < n && /[a-z]/.test(s.charAt(i))) i++; out += ' /r/ '; prev = '/'; continue;
++    }
++    if (c === '.' && /[A-Za-z_$]/.test(d)) { i++; while (i < n && /[\w$]/.test(s.charAt(i))) i++; out += '.p'; prev = 'p'; continue; }
++    out += c; if (!/\s/.test(c)) prev = c; i++;
++  }
++  return out;
++}
++/** 값 → JS 글자(평범한 자료 · 정규식 · 날짜만). 함수 · 시트 같은 서버 물건이 들어 있으면 null(처음 값으로 본다) */
++function maSer_(v, d) {
++  d = d || 0;
++  if (d > 30) throw new Error('깊음');
++  if (v === null) return 'null';
++  if (v === undefined) return 'undefined';
++  var t = typeof v;
++  if (t === 'number' || t === 'boolean') return String(v);
++  if (t === 'string') return JSON.stringify(v).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
++  if (v instanceof RegExp) return v.toString();
++  if (v instanceof Date) return 'new Date(' + v.getTime() + ')';
++  if (Array.isArray(v)) return '[' + v.map(function (x) { return maSer_(x, d + 1); }).join(',') + ']';
++  if (t === 'object') {
++    var pr = Object.getPrototypeOf(v);
++    if (pr !== Object.prototype && pr !== null) throw new Error('서버 물건');
++    return '{' + Object.keys(v).map(function (k) { return JSON.stringify(k) + ':' + maSer_(v[k], d + 1); }).join(',') + '}';
++  }
++  throw new Error('함수');
++}
++
++/**
++ * 화면 묶음 — 뿌리(MA_ROOTS)에서 닿는 사용자 함수 · 상수를 원본 그대로(toString) 모은다.
++ * 사용자 선언(전역에 지울 수 없는 칸)만: 내장(JSON · Date …)은 지울 수 있는 칸이라 빠진다. 서비스 · 흉내 함수는 화면이 준다.
++ * 돌려줌 { src, fns, vars, n } — 판마다 캐시(첫 doGet 이 만든다)
++ */
++function maBundle_() {
++  var ck = 'ma:src:' + MA_SRC_V + ':' + RB_BUILD;
++  try { var hit = cacheGet_(ck); if (hit && hit.src) return hit; } catch (eC) { /* 만든다 */ }
++  var G = maGlobal_(), skip = {}, seen = {}, q = MA_ROOTS.slice(), fns = [], vars = [], protos = [], fnNames = [], varNames = [], protoDone = {};
++  MA_STUBS.concat(MA_SVC).concat(MA_JS_BUILTIN).forEach(function (n) { skip[n] = 1; });
++  var scan = function (s) { (maCodeOnly_(s).match(/[A-Za-z_$][\w$]*/g) || []).forEach(function (w) { if (!seen[w] && !skip[w]) q.push(w); }); };
++  var fnText = function (f) { var s = Function.prototype.toString.call(f); return (/\{\s*\[native code\]\s*\}\s*$/.test(s) || !/^function[\s(*]/.test(s)) ? '' : s; };
++  var drain = function () {
++    while (q.length) {
++      var n = q.shift();
++      if (seen[n] || skip[n]) continue;
++      seen[n] = 1;
++      if (!Object.prototype.hasOwnProperty.call(G, n)) continue;      // 전역에 있는 이름만(지역 변수 · 속성 이름은 건너뜀)
++      var v = G[n];
++      if (typeof v === 'function') {
++        var s = fnText(v);
++        if (!s) continue;
++        fns.push(s); fnNames.push(n); scan(s);
++      } else {
++        var txt;
++        if (Object.prototype.hasOwnProperty.call(MA_RESET, n)) txt = MA_RESET[n];
++        else { try { txt = maSer_(v); } catch (eS) { txt = 'null'; } }
++        vars.push('var ' + n + ' = ' + txt + ';'); varNames.push(n); scan(txt);
++      }
++    }
++  };
++  // 생성자 원형(흉내 시트 SampleShim_ · TabShim_ · LinesShim_ …): 파일 맨 위에서 붙인 메서드 · 원형 잇기도 그대로(toString 은 함수 본문만이라)
++  var ctorOf = function (pr) {
++    for (var i = 0; i < fnNames.length; i++) { var f = G[fnNames[i]]; if (f && f.prototype === pr) return fnNames[i]; }
++    var w = Object.getOwnPropertyNames(G).filter(function (k) { if (skip[k]) return false; try { return typeof G[k] === 'function' && G[k].prototype === pr; } catch (eK) { return false; } })[0];
++    if (w) { q.push(w); drain(); }
++    return w || '';
++  };
++  drain();
++  for (var round = 0; round < 20; round++) {
++    var more = false;
++    for (var pi = 0; pi < fnNames.length; pi++) {
++      var nm = fnNames[pi];
++      if (protoDone[nm]) continue;
++      protoDone[nm] = 1; more = true;
++      var P0 = G[nm] && G[nm].prototype;
++      if (!P0) continue;
++      var keys = Object.getOwnPropertyNames(P0).filter(function (k) { return k !== 'constructor'; });
++      var par = Object.getPrototypeOf(P0);
++      if (par && par !== Object.prototype) { var pn = ctorOf(par); if (pn) protos.push('Object.setPrototypeOf(' + nm + '.prototype, ' + pn + '.prototype);'); }
++      keys.forEach(function (k) {
++        var v2 = P0[k], t2;
++        if (typeof v2 === 'function') { t2 = fnText(v2); if (!t2) return; }
++        else { try { t2 = maSer_(v2); } catch (eS2) { return; } }
++        protos.push(nm + '.prototype[' + JSON.stringify(k) + '] = ' + t2 + ';'); scan(t2);
++      });
++      drain();
++    }
++    if (!more) break;
++  }
++  var setter = 'function __maSet(n, v) { switch (n) {' + varNames.map(function (n) { return 'case ' + JSON.stringify(n) + ': ' + n + ' = v; return;'; }).join(' ') + '} }';
++  var getter = 'function __maGet(n) { switch (n) {' + varNames.map(function (n) { return 'case ' + JSON.stringify(n) + ': return ' + n + ';'; }).join(' ') + '} }';
++  var exp = 'return { set: __maSet, get: __maGet, fn: {' + fnNames.map(function (n) { return JSON.stringify(n) + ': ' + n; }).join(',') + '} };';
++  var head = MA_STUBS.concat(MA_SVC).map(function (n) { return 'var ' + n + ' = __E.' + n + ';'; }).join('\n');
++  var src = '(function (__E) {\n' + head + '\n' + vars.join('\n') + '\n' + fns.join('\n') + '\n' + protos.join('\n') + '\n' + setter + '\n' + getter + '\n' + exp + '\n})';
++  var out = { src: src, n: fnNames.length, nv: varNames.length, len: src.length, build: RB_BUILD };
++  try { cachePut_(ck, out, 21600); } catch (eP) { /* 다음에 다시 만든다 */ }
++  return out;
++}
++
++/** doGet 이 </head> 앞에 넣는 글자 — 나(me) · 읽기 열쇠(apiSbToken) · 묶음. 못 만들면 '' (화면은 예전 길) */
++function maDocInject_() {
++  try {
++    if (!sbKey_() || !sbMigDone_('m200_ma_boot')) return '';
++    if (str_(PropertiesService.getScriptProperties().getProperty('rb.maBoot')) === '0') return '';      // 끄개
++    var b = maBundle_(), tok = null;
++    try { var mcB = typeof mcSbBoot_ === 'function' ? mcSbBoot_() : null; tok = (mcB && mcB.tok) || apiSbToken(); } catch (eT) { tok = null; }      // f620: mc(doGet __MC_SB)가 이미 만든 토큰을 같이 씀(두 번 안 만듦)
++    var env = { me: str_(me_()), tok: tok && tok.token ? tok : null, at: Date.now(), n: b.n };
++    var safe = function (s) { return String(s).replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--'); };
++    return '<script>window.__MA_ENV=' + safe(JSON.stringify(env)).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') + ';window.__MAF=' + safe(b.src) + ';</script>';
++  } catch (e) {
++    try { PropertiesService.getScriptProperties().setProperty('rb.maErr', new Date().toISOString() + ' 묶음 ' + String(e && e.message || e).slice(0, 300)); } catch (eP) { /* 넘어간다 */ }
++    return '';
++  }
++}
++
++/* ------------------------------------------------------------
++ * 표시(rb_conf 'maConf') — 1분 작업 · 설정/단계 바뀜 · 시트 앞섬이 올린다
++ * ------------------------------------------------------------ */
++/** 설정 · 단계 사본 — 서버 첫 화면과 같은 곳(캐시 metaKey_, 없으면 시트) */
++function maMetaOf_(mode) {
++  var m = cacheGet_(metaKey_(mode));
++  if (m && m.cfg && m.steps) return m;
++  var cfg = readConfig_(), steps = readSteps_(mode);
++  return { cfg: cfg, steps: steps, links: linksFromConfig_(cfg), linkDefs: readLinkDefs_(cfg), ownerEmail: owner_(), builtAt: Date.now() };
++}
++function maConfBuild_() {
++  var P = PropertiesService.getScriptProperties(), all = P.getProperties(), props = {}, cache = {}, on = {}, why = {};
++  MA_PROPS.forEach(function (k) { if (!MA_PROP_DENY.test(k) && all[k] != null) props[k] = String(all[k]); });
++  var meta = { po: maMetaOf_('po'), sample: maMetaOf_('sample') };
++  cache[metaKey_('po')] = meta.po; cache[metaKey_('sample')] = meta.sample;
++  ['hdr:status:v4', 'keycols:v4:status'].forEach(function (k) { var v = cacheGet_(k); if (v) cache[k] = v; });
++  var off = function (m, w) { if (!why[m]) why[m] = w; };
++  if (typeof tvOn_ !== 'function' || tvOn_('pd') !== true) off('po', '발주 DB Supabase 먼저 꺼짐');
++  if (all['rb.pddirty']) off('po', '발주 DB 시트 앞섬');
++  if (!linesSbFirstOn_()) off('po', '지급 줄 Supabase 먼저 꺼짐');
++  if (all['rb.lndirty']) off('po', '지급 줄 시트 앞섬');
++  if (tvOn_('pg') !== true) off('po', '진행 기록 Supabase 먼저 꺼짐');
++  if (all['rb.pgdirty']) off('po', '진행 기록 시트 앞섬');
++  if (!sampleSbFirstOn_()) off('sample', '샘플 Supabase 먼저 꺼짐');
++  if (all['rb.smdirty']) off('sample', '샘플 시트 앞섬');
++  if (tvOn_('sp') !== true) off('sample', '샘플 진행 기록 Supabase 먼저 꺼짐');
++  if (all['rb.spdirty']) off('sample', '샘플 진행 기록 시트 앞섬');
++  if (typeof poPendSbOn_ !== 'function' || !poPendSbOn_()) off('po', '상신 대기 Supabase 원본 아님');
++  if (all['rb.maBoot'] === '0') { off('po', '끔(rb.maBoot=0)'); off('sample', '끔(rb.maBoot=0)'); }
++  ['po', 'sample'].forEach(function (m) { on[m] = why[m] ? '0' : '1'; });
++  var ex = {}; try { ex = readExtras_(); } catch (eX) { ex = null; }
++  if (ex === null || JSON.stringify(ex).length > 300000) { on.po = '0'; why.po = why.po || '부가정보 탭 읽기 실패 · 너무 큼'; ex = {}; }
++  var slack = -1; try { slack = typeof slackNewCodeHook_ === 'function' ? (slackNewCodeHook_() ? 1 : 0) : -1; } catch (eS) { slack = -1; }
++  var mg = ''; try { mg = cacheGen_('meta'); } catch (eG) { mg = ''; }
++  return { at: new Date().toISOString(), build: RB_BUILD, on: on, why: why, props: props, cache: cache, extras: ex, slack: slack, owner: str_(owner_()), mg: mg };
++}
++/** 바뀌었거나 force 일 때만 올린다(1분 작업은 2분마다는 꼭 — 화면은 10분 넘은 표시를 믿지 않는다) */
++function maConfPublish_(force) {
++  if (!sbKey_() || !sbMigDone_('m200_ma_boot')) return null;
++  var c = maConfBuild_(), cc = CacheService.getScriptCache();
++  var sig = pgHash_(JSON.stringify([c.on, c.why, c.props, c.cache, c.extras, c.slack, c.owner, c.mg, c.build]));
++  if (!force && cc.get('ma:conf') === sig && cc.get('ma:confAt')) return c;
++  sbFetch_('post', '/rest/v1/rb_conf?on_conflict=k', [{ k: 'maConf', v: c, at: c.at }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
++  cc.put('ma:conf', sig, 600); cc.put('ma:confAt', '1', 120);
++  return c;
++}
++/** 설정 · 단계 캐시를 버릴 때(cacheGenBump_('meta')) — 화면이 옛 설정으로 그리지 않게 바로 알린다. 새 표시는 다음 1분 작업이 */
++function maMetaBump_() {
++  try {
++    if (!sbKey_() || !sbMigDone_('m200_ma_boot')) return;
++    sbFetch_('post', '/rest/v1/rb_conf?on_conflict=k', [{ k: 'maMetaGen', v: { g: cacheGen_('meta'), at: new Date().toISOString() }, at: new Date().toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
++    try { CacheService.getScriptCache().remove('ma:conf'); } catch (eC) { /* 넘어간다 */ }
++  } catch (e) { /* 1분 작업이 다시 */ }
++}
++/** 새 판 표시(doGet) — 화면 checkVer 가 apiVer 대신 본다(rb_ma_ver). 판마다 한 번 · 6시간마다 */
++function maBuildMark_() {
++  try {
++    if (!sbKey_() || !sbMigDone_('m200_ma_boot')) return;
++    var c = CacheService.getScriptCache(), k = 'ma:bmark:' + RB_BUILD;
++    if (c.get(k)) return;
++    var seen = str_(PropertiesService.getScriptProperties().getProperty('rb.buildSeen'));
++    var at = seen.split('|')[0] === RB_BUILD ? Number(seen.split('|')[1]) || Date.now() : Date.now();
++    sbFetch_('post', '/rest/v1/rb_conf?on_conflict=k', [{ k: 'maBuild', v: { b: RB_BUILD, seen: at, sv: str_(c.get('rb:stepsv')), at: new Date().toISOString() }, at: new Date().toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
++    c.put(k, '1', 21600);
++  } catch (e) { /* 다음 화면이 */ }
++}
++/** 1분 작업 — 표시 올리기 */
++function maTick_() {
++  try { maConfPublish_(false); } catch (e) { try { PropertiesService.getScriptProperties().setProperty('rb.maErr', new Date().toISOString() + ' 표시 ' + String(e && e.message || e).slice(0, 300)); } catch (eP) { /* 넘어간다 */ } }
++}
++/**
++ * 10분 작업 — 예전에 화면이 10분마다 부르던 '시트 통째로 다시 읽기'(apiBootstrap(1))를 서버가 한 번.
++ * 정리 쓰기(진행 기록 옮기기 · 입고일정 변경 초기화 · 품의번호 자동 상신 · 담당 칸 맞추기)는 그 길에서만 일어난다. 서버 전체 10분에 한 번(rows:deepAt).
++ */
++function maDeepTick_() {
++  ['po', 'sample'].forEach(function (mode) {
++    try {
++      var at = Number(CacheService.getScriptCache().get('rows:deepAt:' + mode) || 0);
++      if (Date.now() - at < 600000) return;
++      apiBootstrap(1, mode);
++    } catch (e) { try { console.log('maDeepTick_ ' + mode + ': ' + e.message); } catch (e2) { /* 넘어간다 */ } }
++  });
++}
++
++/* ------------------------------------------------------------
++ * 화면에서 도는 함수(묶음 뿌리) — 서버 함수와 같은 결과. 서버에서도 돌 수 있다(시험 · 비교용)
++ * ------------------------------------------------------------ */
++/**
++ * apiBootstrap0_ 느린 길(시트를 새로 읽음)과 같은 결과 — 시트 대신 Supabase 사본(RB_READ_SB), 설정 · 단계는 서버 캐시 사본(metaKey_).
++ * 다른 점: 정리 쓰기가 필요하면 하지 않고 서버 길로(던짐 MA_FALLBACK). 입고일정 초기화 · 자동 상신 검사(fresh)는 서버 캐시 길처럼 하지 않는다(10분 작업이 함).
++ */
++function maBootCore_(mode) {
++  mode = (mode === 'sample') ? 'sample' : 'po';
++  var t0 = Date.now(), t = { ma: 1 };
++  var prevR = RB_READ_SB;
++  RB_READ_SB = true; RB_READ_SHIMS = {};
++  try {
++    var metaC = cacheGet_(metaKey_(mode));
++    if (!metaC || !metaC.cfg || !metaC.steps) throw new Error('MA_FALLBACK 설정 사본 없음');
++    var cfg = metaC.cfg, steps = metaC.steps;
++    t.metaCached = true;
++    var rows = (mode === 'sample') ? readSampleRows_(cfg) : readOrderRows_(cfg, t);
++    var canW = RB_EDITOR_OK || editorOk_(cfg, metaC.ownerEmail);
++    t.readOnly = !canW;
++    if (canW && reconcileNeeded_(readProgress_(mode), rows, steps, mode, false, cfg)) throw new Error('MA_FALLBACK 진행 기록 옮기기');
++    var p = readProgress_(mode);
++    try { journalOverlay_(p.map, mode); } catch (eO) { /* 넘어간다 */ }
++    var metaNew = { cfg: cfg, steps: steps, links: metaC.links, linkDefs: metaC.linkDefs, ownerEmail: metaC.ownerEmail, builtAt: Date.now() };
++    rows.forEach(function (r) {
++      var rec = findProg_(p, r.id);
++      attachProg_(r, rec);
++      r.updatedAt = rec ? rec.updatedAt : '';
++    });
++    if (mode === 'po' && canW && rows.some(function (r) { return r.statusRow >= 2 && r.ownerManual && !r.sheetOwner && r.owner && r.owner !== '미지정'; })) throw new Error('MA_FALLBACK 담당 칸 맞추기');
++    t.total = Date.now() - t0;
++    return bootResult_(mode, metaNew, rows, isAdmin_(cfg), t);
++  } finally { RB_READ_SB = prevR; RB_READ_SHIMS = {}; }
++}
++/** apiProgressOnly 와 같은 결과(Supabase 사본) */
++function maProgOnly_(mode) { var prevR = RB_READ_SB; RB_READ_SB = true; RB_READ_SHIMS = {}; try { return apiProgressOnly(mode); } finally { RB_READ_SB = prevR; RB_READ_SHIMS = {}; } }
++/** apiLinesOnly 와 같은 결과 */
++function maLinesOnly_() { var prevR = RB_READ_SB; RB_READ_SB = true; RB_READ_SHIMS = {}; try { return apiLinesOnly(); } finally { RB_READ_SB = prevR; RB_READ_SHIMS = {}; } }
++/** apiGetLines 와 같은 결과 */
++function maGetLines_(id) { var prevR = RB_READ_SB; RB_READ_SB = true; RB_READ_SHIMS = {}; try { return apiGetLines(id); } finally { RB_READ_SB = prevR; RB_READ_SHIMS = {}; } }
+diff -ruN -x .clasp.json cn618/MbSnap.js cn620/MbSnap.js
+--- cn618/MbSnap.js	1970-01-01 00:00:00.000000000 +0000
++++ cn620/MbSnap.js	2026-11-30 06:03:09.005893206 +0000
+@@ -0,0 +1,206 @@
++/**
++ * ============================================================
++ * f614(mb) 읽기 사본 — 회사용만(개인용에 넣지 않음 · 다른 파일은 typeof 로만 부른다)
++ * ------------------------------------------------------------
++ * 서버 읽기 함수(일일보고 · BOM · 목록류 28개)의 결과를 1분 작업이 '그 함수 그대로' 계산해 Supabase rb_mb_snap 에 둔다(SQL m210_mb_snap).
++ * 화면은 rb_mb_read(fn, args) 한 번으로 묻고, 사본이 지금도 맞으면(아래) 서버(3~10초)를 부르지 않는다. 결과는 서버가 만든 JSON 그대로라
++ * 정렬 · 거르기 · 날짜 글자 · 빈칸이 서버와 한 칸도 다르지 않다(계산 로직을 옮기지 않음).
++ *  · 맞는지 = 계산 '시작 전' Postgres 스냅숏(rb_mb_vm) 뒤에 그 함수가 읽는 곳의 바뀜 기록(rb_mb_ev)이 없음 + 판(RB_BUILD) 같음 + 수명(ttl) 안
++ *    + 시트 맞추기 일(rb_tab_job)을 가져간 뒤 90초 안에 만든 사본이 아님.
++ *  · 바뀜 기록: Supabase 트리거(sheet_rows 탭별 · bom_rows/bom_log 품목별 · rb_conf 키별 · rb_tab_job 탭별 · rb_ver · rb_daily · rb_dly_hide)
++ *    + 서버 캐시 버리기(cacheDrop_ → mbCdBump_ 'cd:<열쇠>') + 스크립트 속성(1분마다 해시 비교 'pr:<키>').
++ *  · 화면이 못 찾은(miss) 인자는 rb_mb_want 에 남고 1분 작업이 다음에 만든다(BOM 품목 · 지난 일일보고 등).
++ * 켜기: 자체 시험(mbSnapSelfTest_) → rb.mbSnap=ok → rb_conf 'mbConf' {on:'1', build}. 끄기: 스크립트 속성 rb.mbSnap=0.
++ * ============================================================
++ */
++var RB_MB_FNS = ['apiDailyReport', 'apiDailyList', 'apiDailyFbSync', 'apiBomGet', 'apiBomList', 'apiBomCodes', 'apiBomAllRows', 'apiBomSetXAll',
++  'apiBomSemiPins', 'apiBomTypes', 'apiHfAll', 'apiBomSearch', 'apiBomWhereUsed', 'apiPoLastPrices', 'apiItems', 'apiItemDbList', 'apiItemDbRefs',
++  'apiVendors', 'apiQualityAll', 'apiPoPendList', 'apiItemLinksMany', 'apiIssueOpen', 'apiIssueList', 'apiIssueAll', 'apiCloseList', 'apiNegoData',
++  'apiNotice', 'apiScheduleRows'];      // SQL rb_mb_fns_() 와 같은 목록
++var RB_MB_CD = {}, RB_MB_ONM = null;
++/** 읽는 곳 무시(로그성 탭 · 켜짐 표시 등 — 결과에 안 들어감) */
++var MB_IGN = ['sr:_실행판_속도%', 'sr:_실행판_측정%', 'sr:%GWP%', 'sr:_실행판_메모장%', 'cf:gate:%', 'cf:mbConf', 'cf:%ease%', 'cd:perf:%', 'cd:gwp%'];
++var MB_HIST = ['sr:%이력%', 'sr:%변경내역%', 'sr:_실행판_삭제보관%', 'sr:%백업%'];
++/** 1분마다 해시를 보는 스크립트 속성(서버 길 쓰기가 캐시를 안 버리는 설정 값) */
++var MB_PROPS = ['rb.semipin', 'bom:setx', 'bom:types', 'rb.hfee', 'rb.notice', 'rb:popend'];
++
++function mbOn_() {
++  if (RB_MB_ONM !== null) return RB_MB_ONM;
++  try { RB_MB_ONM = !!sbKey_() && sbMigDone_('m210_mb_snap') && str_(PropertiesService.getScriptProperties().getProperty('rb.mbSnap')) !== '0'; } catch (e) { RB_MB_ONM = false; }
++  return RB_MB_ONM;
++}
++function mbAll_() { return ['sr:%', 'job:%', 'bom', 'bom:%', 'bl', 'bl:%', 'cf:%', 'dly', 'dh', 'v:%', 'cd:%', 'pr:%']; }
++/** 함수마다: deps(읽는 곳 · LIKE) · ign · ttl(초) · ok(이 인자면 사본 가능) · run · depsOf(결과에 따라) · warm(미리 만들 인자) */
++function mbDefs_() {
++  var ALL = mbAll_(), STD_IGN = MB_IGN.concat(MB_HIST, ['dly', 'dh']);
++  var BOM = ['bom', 'bom:%', 'job:bom', 'cd:bom%', 'cd:blink%', 'pr:rb.semipin', 'pr:bom:%', 'cf:bomConf'];
++  var ISS = ['sr:' + RB_ISS_TAB, 'job:is', 'cd:' + RB_ISS_CACHE];
++  var std = function (run, ttl) { return { deps: ALL, ign: STD_IGN, ttl: ttl || 900, run: run }; };
++  var bom = function (run) { return { deps: BOM, ign: [], ttl: 1800, run: run }; };
++  var prop = function (k, run, ttl) { return { deps: ['pr:' + k, 'cf:bomConf', 'job:bom'], ign: [], ttl: ttl || 1800, run: run }; };
++  var iss = function (run) { return { deps: ISS, ign: [], ttl: 1800, run: run }; };
++  return {
++    apiDailyReport: { deps: ALL, ign: MB_IGN, ttl: 600, ok: function (a) { return !a[1]; }, run: function (a) { return apiDailyReport(a[0], a[1], a[2]); },
++      warm: function () { var t = dailyToday_(), L = [[t, false]]; try { var ah = dailyAhead_(); if (ah) L.push([ah, false]); } catch (e) { /* 넘어간다 */ } return L; } },
++    apiDailyList: { deps: ['dly', 'job:dly', 'sr:' + RB_DAILY_TAB], ign: [], ttl: 1800, run: function () { return apiDailyList(); }, warm: [[]] },
++    apiDailyFbSync: { deps: ISS.concat(['sr:' + RB.T_SPROGRESS, 'job:sp', 'job:pgx', 'cd:prog:%', 'v:p']), ign: [], ttl: 600, run: function (a) { return apiDailyFbSync(a[0], a[1], a[2]); } },
++    apiBomGet: { deps: BOM, ign: [], ttl: 1800, run: function (a) { return apiBomGet(a[0]); }, depsOf: mbBomGetDeps_ },
++    apiBomList: Object.assign(bom(function () { return apiBomList(); }), { warm: [[]] }),
++    apiBomCodes: Object.assign(bom(function () { return apiBomCodes(); }), { warm: [[]] }),
++    apiBomAllRows: Object.assign(bom(function () { return apiBomAllRows(); }), { warm: [[]] }),
++    apiBomSearch: bom(function (a) { return apiBomSearch(a[0]); }),
++    apiBomWhereUsed: bom(function (a) { return apiBomWhereUsed(a[0]); }),
++    apiBomSetXAll: Object.assign(prop(RB_BOM_SETX, function () { return apiBomSetXAll(); }), { warm: [[]] }),
++    apiBomSemiPins: Object.assign(prop('rb.semipin', function () { return apiBomSemiPins(); }), { warm: [[]] }),
++    apiBomTypes: Object.assign(prop('bom:types', function () { return apiBomTypes(); }, 900), { warm: [[]] }),      // BOM 파일 '신규채번_도움' 탭도 읽어 수명 15분
++    apiHfAll: Object.assign(prop(RB_HF_PROP, function () { return apiHfAll(); }), { warm: [[]] }),
++    apiNotice: { deps: ['v:n', 'pr:rb.notice'], ign: [], ttl: 21600, run: function () { return apiNotice(); }, warm: [[]] },
++    apiPoPendList: { deps: ['cf:poPend%', 'pr:' + RB_POPEND, 'job:po%'], ign: [], ttl: 1800, run: function () { return apiPoPendList(); }, warm: [[]] },
++    apiVendors: { deps: ['cd:' + RB_VENDOR_CACHE], ign: [], ttl: 900, run: function () { return apiVendors(); }, warm: [[]] },      // 서버도 30분 캐시(업체 추가 때만 버림)
++    apiIssueOpen: Object.assign(iss(function () { return apiIssueOpen(); }), { warm: [[]] }),
++    apiIssueList: iss(function (a) { return apiIssueList(a[0]); }),
++    apiIssueAll: Object.assign(iss(function () { return apiIssueAll(); }), { warm: [[]] }),
++    apiQualityAll: Object.assign(std(function () { return apiQualityAll(); }), { warm: [[]] }),
++    apiCloseList: Object.assign(std(function () { return apiCloseList(); }), { warm: [[]] }),
++    apiItems: Object.assign(std(function () { return apiItems(); }), { warm: [[]] }),
++    apiItemDbList: Object.assign(std(function (a) { return apiItemDbList(a[0]); }), { warm: [[false]] }),
++    apiItemDbRefs: Object.assign(std(function (a) { return apiItemDbRefs(a[0]); }), { warm: [[]] }),
++    apiPoLastPrices: Object.assign(std(function () { return apiPoLastPrices(); }), { warm: [[]] }),
++    apiItemLinksMany: std(function (a) { return apiItemLinksMany(a[0]); }),
++    apiNegoData: Object.assign(std(function () { return apiNegoData(); }), { warm: [[]] }),
++    apiScheduleRows: std(function () { return apiScheduleRows(); }, 600)
++  };
++}
++/** apiBomGet: 그 품목 · 구성 품목 BOM/이력만(다른 품목 저장은 안 건드림). 자기 줄이 없거나(반제품 · 이전 코드) 구성 BOM 을 못 찾은 줄이 있으면 BOM 전체 */
++function mbBomGetDeps_(res, args) {
++  var c = itemCodeKey_(args[0]), L = [c], all = !res || !res.rows || !res.rows.length;
++  (res && res.rows || []).forEach(function (v) {
++    var cc = itemCodeKey_(v.code);
++    if (!/^(제품|세트|구성제품|반제품)$/.test(str_(v.type)) || !cc || cc === c) return;
++    L.push(cc); if (!(res.compBom && res.compBom[cc])) all = true;
++  });
++  Object.keys(res && res.semiAlias || {}).forEach(function (k) { L.push(itemCodeKey_(res.semiAlias[k])); });
++  var D = ['job:bom', 'cd:bom%', 'cd:blink%', 'sr:' + RB_BLINK.TAB, 'job:lk', 'pr:rb.semipin', 'pr:' + RB_BOM_SETX, 'cf:bomConf'];
++  L.forEach(function (x) { if (x) { D.push('bom:' + x); D.push('bl:' + x); } });
++  if (all) D.push('bom', 'bl');
++  return D;
++}
++/** 화면과 같은 인자 정리(끝의 빈 값 · null 빼기) — 열쇠가 같게 */
++function mbArgs_(a) { a = (Array.isArray(a) ? a : []).map(function (x) { return x === undefined ? null : x; }); while (a.length && (a[a.length - 1] === null || a[a.length - 1] === '')) a.pop(); return a; }
++function mbArgsOk_(fn, a) {
++  var s = function (x, n) { return typeof x === 'string' && x.length <= n; };
++  if (JSON.stringify(a).length > 4000) return false;
++  switch (fn) {
++    case 'apiBomGet': case 'apiBomWhereUsed': return a.length === 1 && s(a[0], 60);
++    case 'apiBomSearch': return a.length <= 1 && (a.length === 0 || s(a[0], 100));
++    case 'apiIssueList': return a.length === 1 && s(a[0], 300);
++    case 'apiItemLinksMany': return a.length === 1 && Array.isArray(a[0]) && a[0].every(function (x) { return s(x, 60); });
++    case 'apiItemDbRefs': return a.length === 0 || (a.length === 1 && Array.isArray(a[0]) && a[0].every(function (x) { return s(x, 60); }));
++    case 'apiItemDbList': return a.length === 0 || (a.length === 1 && typeof a[0] === 'boolean');
++    case 'apiDailyReport': return a.length >= 1 && a.length <= 3 && /^\d{4}-\d{2}-\d{2}$/.test(String(a[0])) && !a[1] && (a.length < 3 || s(a[2], 40));
++    case 'apiDailyFbSync': return a.length >= 1 && a.length <= 3 && Array.isArray(a[0]) && (a.length < 2 || Array.isArray(a[1]) || a[1] === null);
++    default: return a.length === 0;
++  }
++}
++/** 한 함수 · 인자를 계산해 사본으로. 결과에 날짜 객체가 있으면(google.script.run 은 그때 null) 사본으로 두지 않는다 */
++function mbSnapOne_(fn, args) {
++  var D = mbDefs_()[fn]; args = mbArgs_(args);
++  if (!D || !mbArgsOk_(fn, args) || (D.ok && !D.ok(args))) return 'skip';
++  var vm = sbRpc_('rb_mb_vm', {});      // 계산 '전에' — 계산 사이 바뀐 것은 사본을 틀리게 만든다(SQL 이 본다)
++  if (!vm || !vm.snap) return 'novm';
++  var res = D.run(args);
++  if (res === undefined) res = null;
++  if (typeof batchHasDate_ === 'function' && batchHasDate_(res, 0)) return 'date';
++  var o = res;
++  if (o && typeof o === 'object' && !Array.isArray(o) && o.timing !== undefined) { o = {}; Object.keys(res).forEach(function (k) { if (k !== 'timing') o[k] = res[k]; }); }      // 단계 시간은 그때 것이라 뺀다(화면은 안 씀)
++  var d = JSON.stringify(o);
++  if (d === undefined || d.length > 3000000) return 'big';
++  var deps = D.depsOf ? D.depsOf(res, args) : D.deps;
++  try { CacheService.getScriptCache().put('mb:pubat', String(Date.now()), 21600); } catch (eP) { /* mbCdBump_ 가 늘 알림 */ }      // 넣기 '전에' 표시(캐시 버리기 알림이 이걸 보고 다시 알린다)
++  sbRpc_('rb_mb_put', { p_rows: [{ fn: fn, args: args, deps: deps, ign: D.ign || MB_IGN, snap: vm.snap, at: vm.at, ttl: D.ttl, build: RB_BUILD, d: d }] });
++  return 'ok';
++}
++/**
++ * cacheDrop_ 가 부름: 서버 캐시를 버린 쓰기 → 'cd:<열쇠>' 바뀜 기록(사본이 서버보다 옛것이 되지 않게).
++ * 같은 실행에서 같은 열쇠는, 그 뒤 새 사본이 안 나왔으면 다시 알리지 않는다(mb:pubat 을 못 읽으면 늘 알림)
++ */
++function mbCdBump_(key) {
++  key = String(key == null ? '' : key);
++  if (!key || /^(perf:|gwp)/.test(key) || !mbOn_()) return;
++  var last = RB_MB_CD[key] || 0;
++  if (last) { var pub = null; try { pub = CacheService.getScriptCache().get('mb:pubat'); } catch (e) { pub = null; } if (pub !== null && Number(pub) < last) return; }
++  try { sbRpc_('rb_mb_ev_add', { p_keys: ['cd:' + key] }); RB_MB_CD[key] = Date.now(); } catch (e2) { RB_MB_CD[key] = 0; }
++}
++/** 설정 속성 해시가 바뀌었으면 'pr:<키>'(서버 길 쓰기는 캐시를 안 버린다 — 1분 늦을 수 있음) */
++function mbPropTick_() {
++  var P = PropertiesService.getScriptProperties(), old = {}, cur = {}, ch = [];
++  try { old = JSON.parse(P.getProperty('rb.mbPr') || '{}') || {}; } catch (e) { old = {}; }
++  MB_PROPS.forEach(function (k) {
++    var v = str_(P.getProperty(k));
++    if (k === RB_POPEND) { try { var o = JSON.parse(v || '{}'); if (o && o.__chunks > 0) for (var i = 0; i < o.__chunks; i++) v += str_(P.getProperty(k + '#' + i)); } catch (eC) { /* 그대로 */ } }
++    cur[k] = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, v, Utilities.Charset.UTF_8));
++    if (old[k] !== cur[k]) ch.push('pr:' + k);
++  });
++  if (!ch.length) return 0;
++  sbRpc_('rb_mb_ev_add', { p_keys: ch });
++  P.setProperty('rb.mbPr', JSON.stringify(cur));
++  return ch.length;
++}
++/** rb_conf 'mbConf' — 켜짐 · 지금 판(바뀌면 옛 판 사본은 모두 안 씀) */
++function mbConfPublish_(on) {
++  var want = { on: on ? '1' : '0', build: RB_BUILD }, sig = JSON.stringify(want), c = CacheService.getScriptCache();
++  if (c.get('mb:conf') === sig) return;
++  sbFetch_('post', '/rest/v1/rb_conf?on_conflict=k', [{ k: 'mbConf', v: want, at: new Date().toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
++  c.put('mb:conf', sig, 600);
++}
++/** 자체 시험: ① 서비스 키로 사본 넣기 ② 화면과 같은 읽기 JWT 로 rb_mb_read — 꺼진 동안은 'off', 켠 뒤엔 넣은 JSON 그대로 ③ JWT 로 넣기 함수는 막힘 */
++function mbSnapSelfTest_() {
++  var P = PropertiesService.getScriptProperties(), st = str_(P.getProperty('rb.mbSnap'));
++  if (/^ok /.test(st)) return true;
++  var c = CacheService.getScriptCache(); if (c.get('mb:test')) return false; c.put('mb:test', '1', 240);
++  try {
++    var t = apiSbToken(); if (!t || !t.token || !t.key) throw new Error('읽기 JWT 없음');
++    var call = function (fn, body) { var r = UrlFetchApp.fetch(t.url + '/rest/v1/rpc/' + fn, { method: 'post', contentType: 'application/json', headers: { apikey: t.key, Authorization: 'Bearer ' + t.token }, payload: JSON.stringify(body), muteHttpExceptions: true }); return { code: r.getResponseCode(), body: String(r.getContentText() || '') }; };
++    var r0 = mbSnapOne_('apiNotice', []); if (r0 !== 'ok') throw new Error('넣기 ' + r0);
++    var a = JSON.parse(call('rb_mb_read', { p_fn: 'apiNotice', p_args: [] }).body || '{}');
++    if (st !== 'on1') {
++      if (a.miss !== 'off') throw new Error('꺼진 동안 읽기가 off 가 아님: ' + JSON.stringify(a).slice(0, 100));
++      var bad = call('rb_mb_put', { p_rows: [] }); if (bad.code >= 200 && bad.code < 300) throw new Error('읽기 JWT 로 rb_mb_put 이 됨');
++      mbConfPublish_(true); P.setProperty('rb.mbSnap', 'on1'); return false;      // 다음 1분에 켜진 채 같은 JSON 인지 본다
++    }
++    var want = JSON.stringify(apiNotice());
++    if (typeof a.d !== 'string' || a.d !== want) { mbConfPublish_(false); throw new Error('켠 뒤 읽은 사본이 서버 결과와 다름: ' + JSON.stringify(a).slice(0, 120)); }
++    P.setProperty('rb.mbSnap', 'ok ' + new Date().toISOString());
++    return true;
++  } catch (e) {
++    P.setProperty('rb.mbSnap', '실패 ' + new Date().toISOString() + ' ' + String(e && e.message || e).slice(0, 300));
++    try { mbConfPublish_(false); } catch (eC) { /* 넘어간다 */ }
++    return false;
++  }
++}
++/**
++ * 1분 작업(맞추기 · 장부 옮기기 뒤): 판 · 켜짐 올리기 → 속성 해시 → 6~24시에 '틀린' 사본만 다시(기본 목록 + 화면이 못 찾은 인자) · 20초 안
++ */
++function mbSnapTick_() {
++  if (!sbKey_() || !sbMigDone_('m210_mb_snap')) return;
++  var P = PropertiesService.getScriptProperties(), st = str_(P.getProperty('rb.mbSnap'));
++  if (st === '0') { try { mbConfPublish_(false); } catch (eO) { /* 다음에 */ } return; }
++  if (/^ok /.test(st)) mbConfPublish_(true);
++  try { mbPropTick_(); } catch (ePr) { /* 다음 1분에 */ }
++  if (!mbSnapSelfTest_()) return;
++  var h = Number(Utilities.formatDate(new Date(), 'Asia/Seoul', 'H')); if (h < 6) return;
++  var t0 = Date.now(), D = mbDefs_(), L = [], seen = {};
++  var add = function (fn, args) { args = mbArgs_(args); var k = fn + JSON.stringify(args); if (seen[k] || !D[fn] || !mbArgsOk_(fn, args)) return; seen[k] = 1; L.push({ fn: fn, args: args }); };
++  RB_MB_FNS.forEach(function (fn) { var w = D[fn] && D[fn].warm; (typeof w === 'function' ? w() : (w || [])).forEach(function (a) { add(fn, a); }); });
++  try { (sbRpc_('rb_mb_wants', { p_hours: 36, p_lim: 60 }) || []).forEach(function (x) { add(x.fn, x.args); }); } catch (eW) { /* 기본 목록만 */ }
++  var stale = []; try { stale = sbRpc_('rb_mb_stale', { p_list: L }) || []; } catch (eS) { return; }
++  var n = 0, err = [];
++  for (var i = 0; i < stale.length; i++) {
++    if (Date.now() - t0 > 20000 || (typeof userWaiting_ === 'function' && userWaiting_())) break;
++    var x = L[stale[i].i]; if (!x) continue;
++    try { if (mbSnapOne_(x.fn, x.args) === 'ok') n++; } catch (e) { err.push(x.fn + ' ' + String(e && e.message || e).slice(0, 80)); }
++  }
++  var c = CacheService.getScriptCache();
++  if (!c.get('mb:gc')) { c.put('mb:gc', '1', 3600); try { sbRpc_('rb_mb_gc', {}); } catch (eG) { /* 다음에 */ } }
++  P.setProperty('rb.mbSnapLast', Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM/dd HH:mm') + ' 틀림 ' + stale.length + ' · 만듦 ' + n + ' · ' + (Date.now() - t0) + 'ms' + (err.length ? ' · 오류 ' + err.slice(0, 3).join(' / ') : ''));
++}
+diff -ruN -x .clasp.json cn618/McPub.js cn620/McPub.js
+--- cn618/McPub.js	2026-11-30 05:56:44.236902488 +0000
++++ cn620/McPub.js	2026-11-30 06:03:27.360945403 +0000
+@@ -39,8 +39,10 @@
+  * 세션은 계정마다 50분 기억(스크립트 캐시 · 열쇠는 계정 해시) — 그 안에 다시 열면 Supabase 왕복 없이 같은 세션(만료 12시간 그대로 · 10시간 넘게 남은 것만).
+  * 토큰 · 세션은 그 계정 화면에만 들어간다(doGet 은 로그인한 사람 기준 · 다른 계정 캐시 열쇠를 알 수 없음).
+  */
++var RB_MC_SB_ONE = null;      // f620: 한 실행(doGet) 안에서 한 번만 — MaBoot 도 같은 토큰을 씀
+ function mcSbBoot_() {
+-  var out = {};
++  if (RB_MC_SB_ONE) return RB_MC_SB_ONE;
++  var out = RB_MC_SB_ONE = {};
+   if (!sbKey_()) return out;
+   try { var t = apiSbToken(); if (t && t.token) out.tok = t; } catch (eT) { /* 화면이 예전처럼 받는다 */ }
+   try {
+diff -ruN -x .clasp.json cn618/PageHtml.html cn620/PageHtml.html
+--- cn618/PageHtml.html	2026-11-30 05:57:49.128129248 +0000
++++ cn620/PageHtml.html	2026-11-30 06:03:09.093275098 +0000
+@@ -2951,11 +2951,17 @@
+         if (w) busy(true, true);
+         // f332(속도 B): 표에 있는 저장은 Supabase 함수로 바로(세션이 허락할 때) — 연결 · 세션 · RB_FALLBACK 이면 서버 길(direct)
+         if (typeof RB_DIRECT !== "undefined" && RB_DIRECT[name] && (!RB_DIRECT[name].when || RB_DIRECT[name].when(args))) { RB_DIRECT[name](args, onOk, onFail, direct); return; }      // f355: when — 그 호출만 직접(아니면 예전 길 · 묶음)
+-        if (BQ_LANE !== "now" && bqOk(name, args)) {
+-          bqPut(BQ_LANE, { name: name, args: args, direct: direct, done: function (r) { if (r.e !== undefined) onFail(new Error(r.e), true); else onOk(r.v === undefined ? null : r.v); } });
+-          return;
+-        }
+-        return direct();
++        var lane0 = BQ_LANE;
++        var viaSrv = function () {
++          if (lane0 !== "now" && bqOk(name, args)) {
++            bqPut(lane0, { name: name, args: args, direct: direct, done: function (r) { if (r.e !== undefined) onFail(new Error(r.e), true); else onOk(r.v === undefined ? null : r.v); } });
++            return;
++          }
++          return direct();
++        };
++        // f614(mb): 읽기 사본 — 서버가 만든 같은 결과가 Supabase 에 있고 지금도 맞으면 서버를 부르지 않는다(아니면 예전 길 그대로)
++        if (typeof mbWant === "function" && mbWant(name, args)) { mbRead(name, args).then(function (v) { if (v === null || v === undefined) viaSrv(); else onOk(v); }, function () { viaSrv(); }); return; }
++        return viaSrv();
+       };
+     } });
+     return p;
+@@ -3897,7 +3903,7 @@
+       };
+       setTimeout(function () { snapFirst(0); }, 0);      // f508: 스크립트 끝까지 읽은 뒤(Supabase 열쇠 SB_TOK 를 브라우저 저장소에서 꺼낸 뒤)
+     } else {
+-      nowRun(function () { gsr().withSuccessHandler(onBoot).withFailureHandler(fail).apiBootstrap(false, mode); });     // 첫 화면 데이터는 묶지 않고 바로
++      setTimeout(function () { nowRun(function () { gsr().withSuccessHandler(onBoot).withFailureHandler(fail).apiBootstrap(false, mode); }); }, 0);     // 첫 화면 데이터는 묶지 않고 바로 · f614: 스크립트를 끝까지 읽은 뒤(화면 직접 읽기 RB_DIRECT · 열쇠가 준비된 뒤)
+     }
+   }
+ 
+@@ -4252,6 +4258,7 @@
+       }
+       if (!force && Date.now() - (checkVer.srvAt || 0) < 300000) return;      // 새 판 확인은 5분마다
+     }
++    if (sbOk && maVer()) return;      // f614: 새 판 확인도 Supabase(rb_ma_ver)에서 — 못 읽으면 예전 apiVer
+     if (verBusy && Date.now() - (checkVer.at || 0) < 60000) return;      // 1분 넘게 답이 없으면 끊긴 것 — 다시 묻는다
+     verBusy = true; checkVer.at = Date.now(); checkVer.srvAt = Date.now();
+     var srvOnlyBuild = sbOk;
+@@ -20548,13 +20555,220 @@
+       if (t && t.token && t.key) { SB_TOK = t; SB_TOK_SRV = true; try { localStorage.setItem("rb.sbTok", JSON.stringify({ t: t, at: Date.now(), b: window.__BUILD })); } catch (eS) { /* 넘어간다 */ } }
+     }).withFailureHandler(function () { /* 서버로만 */ }).apiSbToken(); } catch (e) { /* 넘어간다 */ }
+   }
++  // f614: doGet 이 넣어 준 읽기 열쇠(apiSbToken 과 같은 것 · 12시간) — 처음 여는 화면도 서버 토큰(4~8초)을 기다리지 않는다
++  try {
++    var maT0 = window.__MA_ENV && window.__MA_ENV.tok;
++    if (maT0 && maT0.token && maT0.key && maT0.exp - Date.now() > 30 * 60000 && (!SB_TOK || maT0.exp > SB_TOK.exp)) { SB_TOK = maT0; SB_TOK_SRV = true; try { localStorage.setItem("rb.sbTok", JSON.stringify({ t: maT0, at: Date.now(), b: window.__BUILD })); } catch (eS) { /* 넘어간다 */ } }
++  } catch (eMt) { /* 넘어간다 */ }
+   bootLate("b", sbTokLoad); setInterval(sbTokLoad, 30 * 60000);
++  /* MA:BEGIN — f614(안) 첫 화면 · 다시 읽기를 서버 없이(MaBoot.js · SQL m200 rb_ma_boot).
++   * 서버 코드 원본(doGet 이 넣은 window.__MAF — 서버 함수 toString 묶음)을 브라우저에서 돌린다. 시트 · 속성 · 캐시 · 잠금은 흉내(maEnv):
++   * 시트는 Supabase 사본(rb_ma_boot 한 번에 받은 줄), 속성 · 캐시는 서버가 올린 목록(maConf)만. 그 밖의 시트 열기 · 잠금 · 쓰기 · 외부 호출을 하려 하면
++   * '서버 길'(maFb) — 부른 곳은 예전처럼 서버(google.script.run)를 부른다. 사람마다 다른 값(me · 관리자 · 저장 권한)도 서버 함수가 같은 규칙으로 만든다. */
++  var MA = { off: 0, why: "", n: 0, last: null };
++  try { window.__MA = MA; } catch (eW) { /* 점검용(콘솔에서 __MA.why · __MA.n) */ }
++  function maFbErr(why) { var e = new Error("MA_FALLBACK " + why); e.maFb = 1; return e; }
++  /** 브라우저 시간대가 서울(+9, 서머타임 없음)인가 — 서버 코드는 스크립트 시간대(Asia/Seoul)의 Date 를 쓴다 */
++  function maKst() {
++    try { return new Date(2026, 0, 15).getTimezoneOffset() === -540 && new Date(2026, 6, 15).getTimezoneOffset() === -540; } catch (e) { return false; }
++  }
++  function maMe() { return (typeof DATA !== "undefined" && DATA && DATA.me) || (window.__MA_ENV && window.__MA_ENV.me) || ""; }
++  function maOk() {
++    var w = !(window.__MAF && typeof window.__MAF === "function") ? "묶음 없음" : !maKst() ? "시간대가 서울 아님" : !maMe() ? "나(me) 모름"
++      : !(typeof SB_TOK !== "undefined" && SB_TOK && SB_TOK.token && Date.now() < SB_TOK.exp - 60000) ? "읽기 열쇠 없음" : (MA.off && Date.now() - MA.off < 600000) ? "10분 쉼(401/404)" : "";
++    if (w) MA.why = w;
++    return !w;
++  }
++  /** Java SimpleDateFormat(서울) — Utilities.formatDate 흉내 */
++  function maSdf(d, tz, f) {
++    if (!/^(Asia\/Seoul|GMT\+0?9(:00)?)$/.test(String(tz))) throw maFbErr("시간대 " + tz);
++    var x = new Date(new Date(d).getTime() + 9 * 3600e3);
++    if (isNaN(x.getTime())) throw maFbErr("날짜 아님");
++    var Y = x.getUTCFullYear(), M = x.getUTCMonth() + 1, D = x.getUTCDate(), h = x.getUTCHours(), mi = x.getUTCMinutes(), s = x.getUTCSeconds(), ms = x.getUTCMilliseconds();
++    var pad = function (v, w) { v = String(v); while (v.length < w) v = "0" + v; return v; };
++    var out = "", i = 0; f = String(f);
++    while (i < f.length) {
++      var ch = f.charAt(i);
++      if (ch === "'") { var j = f.indexOf("'", i + 1); if (j === i + 1) { out += "'"; i += 2; continue; } out += f.slice(i + 1, j < 0 ? f.length : j); i = j < 0 ? f.length : j + 1; continue; }
++      if (!/[A-Za-z]/.test(ch)) { out += ch; i++; continue; }
++      var n = 1; while (f.charAt(i + n) === ch) n++;
++      if (ch === "y") out += n === 2 ? pad(Y % 100, 2) : pad(Y, n);
++      else if (ch === "M") out += n >= 3 ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][M - 1] : pad(M, n);
++      else if (ch === "d") out += pad(D, n);
++      else if (ch === "H") out += pad(h, n);
++      else if (ch === "h") out += pad(h % 12 || 12, n);
++      else if (ch === "m") out += pad(mi, n);
++      else if (ch === "s") out += pad(s, n);
++      else if (ch === "S") out += pad(ms, n);
++      else if (ch === "E") out += ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x.getUTCDay()];
++      else if (ch === "a") out += h < 12 ? "AM" : "PM";
++      else if (ch === "u") out += String(x.getUTCDay() || 7);
++      else throw maFbErr("날짜 형식 " + ch);
++      i += n;
++    }
++    return out;
++  }
++  /** 서버 흉내 — pay = rb_ma_boot 결과, st = { fb: 서버 길 이유 } */
++  function maEnv(pay, me, st) {
++    var conf = pay.conf || {}, props = conf.props || {}, mem = {}, tabs = pay.tabs || {};
++    var flag = function (why) { if (!st.fb) st.fb = why; };
++    var fb = function (why) { flag(why); return maFbErr(why); };
++    Object.keys(conf.cache || {}).forEach(function (k) { mem[k + ":n"] = "1"; mem[k + ":0"] = JSON.stringify(conf.cache[k]); });
++    var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
++    var tabOf = function (p) { var m = /[?&]tab=eq\.([^&]+)/.exec(p); return m ? decodeURIComponent(m[1]) : null; };
++    var rowsOf = function (p) {
++      var t = tabOf(p);
++      if (!/^\/rest\/v1\/sheet_rows\?/.test(p) || !t || !Object.prototype.hasOwnProperty.call(tabs, t) || /[?&]row=/.test(p)) throw fb("읽기 " + String(p).slice(0, 60));
++      return clone(tabs[t]);
++    };
++    var props0 = { getProperty: function (k) { return Object.prototype.hasOwnProperty.call(props, k) ? props[k] : null; }, getProperties: function () { return Object.assign({}, props); },
++      getKeys: function () { return Object.keys(props); }, setProperty: function () { return this; }, setProperties: function () { return this; }, deleteProperty: function () { return this; } };
++    var cache0 = { get: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; }, getAll: function (ks) { var o = {}; ks.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(mem, k)) o[k] = mem[k]; }); return o; },
++      put: function (k, v) { mem[k] = String(v); }, putAll: function (o) { Object.keys(o).forEach(function (k) { mem[k] = String(o[k]); }); }, remove: function (k) { delete mem[k]; }, removeAll: function (ks) { ks.forEach(function (k) { delete mem[k]; }); } };
++    var lock0 = { tryLock: function () { flag("잠금(정리 쓰기)"); return false; }, waitLock: function () { throw fb("잠금(정리 쓰기)"); }, releaseLock: function () { }, hasLock: function () { return false; } };
++    var E = {
++      Utilities: { formatDate: maSdf, getUuid: function () { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Math.random()).slice(2); }, sleep: function () { },
++        computeDigest: function () { throw fb("Utilities.computeDigest"); }, newBlob: function () { throw fb("Utilities.newBlob"); } },
++      CacheService: { getScriptCache: function () { return cache0; }, getUserCache: function () { return cache0; } },
++      PropertiesService: { getScriptProperties: function () { return props0; }, getUserProperties: function () { throw fb("사용자 속성"); } },
++      LockService: { getScriptLock: function () { return lock0; }, getUserLock: function () { return lock0; }, getDocumentLock: function () { return lock0; } },
++      SpreadsheetApp: { openById: function () { return { getSheetByName: function (n) { flag("시트 " + n); return null; }, getSheets: function () { flag("시트 목록"); return []; }, insertSheet: function () { throw fb("탭 만들기"); } }; }, flush: function () { } },
++      Session: { getActiveUser: function () { return { getEmail: function () { return me; } }; }, getEffectiveUser: function () { return { getEmail: function () { return conf.owner || ""; } }; }, getScriptTimeZone: function () { return "Asia/Seoul"; } },
++      UrlFetchApp: { fetch: function () { throw fb("외부 호출"); } },
++      ScriptApp: { getProjectTriggers: function () { return []; } },
++      console: { log: function () { }, warn: function () { }, error: function () { }, info: function () { } },
++      sbKey_: function () { return "ma"; }, sbUrl_: function () { return ""; },
++      sbGetAllRaw_: rowsOf, sbFetchAllRetry_: rowsOf,
++      sbFetch_: function (m, p) { if (String(m).toLowerCase() === "get") return rowsOf(p); throw fb("쓰기 " + String(p).slice(0, 40)); },
++      sbRpc_: function (n) { if (n === "rb_po_pend_get" && pay.poPend !== undefined) return clone(pay.poPend); throw fb("rpc " + n); },
++      readExtras_: function () { return clone(conf.extras || {}); },
++      slackNewCodeHook_: function () { return conf.slack === 1 ? "on" : ""; },
++      buildAge_: function () { var v = String(props["rb.buildSeen"] || ""); return v.split("|")[0] === conf.build ? Math.max(0, Date.now() - Number(v.split("|")[1] || 0)) : 0; },
++      lockWhoMark_: function () { }
++    };
++    // 나머지 서버 입출력 · 쓰기 길은 부르면 서버 길
++    ["Utilities", "HtmlService", "ContentService", "DriveApp", "MailApp", "GmailApp", "Logger", "XmlService", "Drive", "DocumentApp"].forEach(function (k) { if (!E[k]) E[k] = new Proxy({}, { get: function (_, p) { return function () { throw fb(k + "." + String(p)); }; } }); });
++    return new Proxy(E, { get: function (o, k) { if (Object.prototype.hasOwnProperty.call(o, k)) return o[k]; return function () { throw fb("서버 함수 " + String(k)); }; } });
++  }
++  /** rb_ma_boot 부르기(읽기 JWT) — {off} 면 null */
++  function maFetch(mode, what) {
++    var t = SB_TOK;
++    var to = new Promise(function (res) { setTimeout(function () { res({ timeout: 1 }); }, 6000); });
++    var f = fetch(t.url + "/rest/v1/rpc/rb_ma_boot", { method: "POST", headers: { apikey: t.key, Authorization: "Bearer " + t.token, "Content-Type": "application/json" }, body: JSON.stringify({ p_mode: mode, p_what: what }) })
++      .then(function (r) { if (!r.ok) { if (r.status === 404 || r.status === 401 || r.status === 403) MA.off = Date.now(); throw new Error("sb " + r.status); } return r.json(); });
++    return Promise.race([to, f]);
++  }
++  /**
++   * 서버 함수 fn(args)를 브라우저에서 — 결과 Promise(못 하면 null: 부른 쪽이 서버 길).
++   * what: 'boot' | 'prog' | 'lines'
++   */
++  function maRun(what, mode, fn, args) {
++    if (!maOk()) return Promise.resolve(null);
++    var t0 = performance.now(), me = maMe();
++    return maFetch(mode, what).then(function (pay) {
++      if (!pay || pay.timeout) { MA.why = "시간 초과"; return null; }
++      if (pay.off) { MA.why = pay.off; return null; }
++      var st = { fb: "" }, api, res;
++      try {
++        api = window.__MAF(maEnv(pay, me, st));
++        res = api.fn[fn].apply(null, args || []);
++      } catch (e) { MA.why = st.fb || String((e && e.message) || e).slice(0, 200); return null; }
++      if (st.fb) { MA.why = st.fb; return null; }
++      res = JSON.parse(JSON.stringify(res));      // 서버 응답처럼(날짜 → 글자 · undefined 빠짐)
++      MA.n++; MA.last = { what: what, ms: Math.round(performance.now() - t0) };
++      try { if (typeof perfLog === "function") perfLog("화면 직접 " + fn, performance.now() - t0, true); } catch (eP) { /* 넘어간다 */ }
++      return res;
++    }).catch(function (e) { MA.why = String((e && e.message) || e).slice(0, 200); return null; });
++  }
++  function maBoot(mode) {
++    return maRun("boot", mode, "maBootCore_", [mode]).then(function (d) {
++      if (!d || !d.rows || d.mode !== mode) return null;
++      if (d.timing) d.timing.ma = 1;
++      return d;
++    });
++  }
++  /** google.script.run 대신(gsr 의 RB_DIRECT) — 읽기 4개. 못 하면 예전 서버 길(gas) */
++  function maDirect(what, modeOf, fn, okRes) {
++    return function (args, ok, fail, gas) {
++      var mode = modeOf(args);
++      maRun(what, mode, fn, fn === "maBootCore_" ? [mode] : args).then(function (r) {
++        if (r && (!okRes || okRes(r, mode))) ok(r); else gas();
++      }, function () { gas(); });
++    };
++  }
++  function maInstall() {
++    if (typeof RB_DIRECT === "undefined" || !window.__MAF) return;
++    RB_DIRECT.apiBootstrap = maDirect("boot", function (a) { return a[1] === "sample" ? "sample" : "po"; }, "maBootCore_", function (r, m) { return r.rows && r.mode === m; });
++    RB_DIRECT.apiBootstrap.when = function (a) { return !(Number(a[0]) >= 2) && maOk(); };      // '전부 다시'(2)는 서버
++    RB_DIRECT.apiProgressOnly = maDirect("prog", function (a) { return a[0] === "sample" ? "sample" : "po"; }, "maProgOnly_", function (r) { return r.map; });
++    RB_DIRECT.apiProgressOnly.when = function () { return maOk(); };
++    RB_DIRECT.apiLinesOnly = maDirect("lines", function () { return "po"; }, "maLinesOnly_", function (r) { return r.lineMap; });
++    RB_DIRECT.apiLinesOnly.when = function () { return maOk(); };
++    RB_DIRECT.apiGetLines = maDirect("lines", function () { return "po"; }, "maGetLines_", function (r) { return r.lines; });
++    RB_DIRECT.apiGetLines.when = function () { return maOk(); };
++  }
++  /** checkVer 의 '새 판 확인'(5분마다 apiVer 3.9초) 대신 — doGet 이 올린 판 번호(rb_ma_ver). 못 읽으면 10분 동안 예전 apiVer */
++  function maVer() {
++    if (!window.__MAF || typeof SB_TOK === "undefined" || !SB_TOK || !SB_TOK.token || Date.now() >= SB_TOK.exp - 60000 || (MA.verOff && Date.now() - MA.verOff < 600000)) return false;
++    checkVer.srvAt = Date.now();
++    var t = SB_TOK;
++    fetch(t.url + "/rest/v1/rpc/rb_ma_ver", { method: "POST", headers: { apikey: t.key, Authorization: "Bearer " + t.token, "Content-Type": "application/json" }, body: "{}" })
++      .then(function (r) { if (!r.ok) throw new Error("sb " + r.status); return r.json(); })
++      .then(function (x) {
++        var b = x && x.build;
++        if (!b || !b.b) { MA.verOff = Date.now(); checkVer.srvAt = 0; return; }
++        bgResult(true);
++        var v = { b: String(b.b), age: Math.max(0, Date.now() - Number(b.seen || 0)), sv: String(b.sv || "") };      // 서버 apiVer 의 b · age · sv 와 같은 뜻
++        if (!window.__BUILD && v.b) window.__BUILD = v.b;
++        if (v.sv === "2" && mode === "po" && DATA && DATA.steps && DATA.steps.length && !bomConfItem()) showNewBuild();
++        if (v.b && window.__BUILD && v.b !== window.__BUILD) noteNewBuild(v.age);
++      }).catch(function () { MA.verOff = Date.now(); checkVer.srvAt = 0; });
++    return true;
++  }
++  /* MA:END */
++
++  maInstall();
+   function sbGet(path) {
+     var t = SB_TOK;
+     if (!t || !t.token || Date.now() > t.exp - 60000) return Promise.reject(new Error("no token"));
+     return fetch(t.url + path, { headers: { apikey: t.key, Authorization: "Bearer " + t.token } }).then(function (r) { if (!r.ok) throw new Error("sb " + r.status); return r.json(); });
+   }
+   /* f315(속도 B ②): 'Supabase 먼저' 작은 탭(이슈 · 품목 링크)은 Supabase 가 원본 — 서버가 자체 시험을 통과시킨 탭(SB_TOK.tabs)만 직접 읽는다 */
++  /*
++   * f614(mb) 읽기 사본: 서버 읽기 함수(일일보고 · BOM · 목록류)의 결과를 1분 작업이 '서버 함수 그대로' 계산해 Supabase(rb_mb_snap)에 둔다(MbSnap.js · SQL m210).
++   * rb_mb_read 한 번으로 묻고, 지금도 맞으면(계산 뒤 그 함수가 읽는 곳이 안 바뀜 · 같은 판 · 수명 안) 그 JSON 그대로 — 서버(3~10초)를 안 부른다.
++   * 아니면(miss · 연결 · 토큰 없음 · 개인용) 예전 서버 길 그대로. 못 찾은 인자는 서버가 다음 1분에 만들어 둔다.
++   */
++  var MB_SNAP_FN = {
++    apiDailyReport: function (a) { return !a[1]; }, apiDailyList: 1, apiDailyFbSync: 1, apiBomGet: 1, apiBomList: 1, apiBomCodes: 1, apiBomAllRows: 1, apiBomSetXAll: 1,
++    apiBomSemiPins: 1, apiBomTypes: 1, apiHfAll: 1, apiBomSearch: 1, apiBomWhereUsed: 1, apiPoLastPrices: 1, apiItems: 1, apiItemDbList: 1, apiItemDbRefs: 1,
++    apiVendors: 1, apiQualityAll: 1, apiPoPendList: 1, apiItemLinksMany: 1, apiIssueOpen: 1, apiIssueList: 1, apiIssueAll: 1, apiCloseList: 1, apiNegoData: 1,
++    apiNotice: 1, apiScheduleRows: 1
++  };
++  var MB_OFF = 0, MB_N = { hit: 0, miss: 0 };
++  /** 서버 mbArgs_ 와 같게: undefined → null, 끝의 null · 빈 글자는 뺀다(열쇠가 같게) */
++  function mbArgs(args) { var a = Array.prototype.map.call(args || [], function (x) { return x === undefined ? null : x; }); while (a.length && (a[a.length - 1] === null || a[a.length - 1] === "")) a.pop(); return a; }
++  function mbWant(name, args) {
++    if (!MB_SNAP_FN || (MB_OFF && Date.now() - MB_OFF < 600000)) return false;      // 첫 화면 앞쪽(이 줄이 아직 안 돈 때)에 부른 읽기는 예전 길
++    var r = MB_SNAP_FN[name]; if (!r || !(r === 1 || r(args))) return false;
++    var t = SB_TOK; return !!(t && t.token && t.url && t.key && Date.now() < t.exp - 60000);
++  }
++  function mbRead(name, args) {
++    var t = SB_TOK, ctl = typeof AbortController !== "undefined" ? new AbortController() : null, a;
++    try { a = JSON.stringify({ p_fn: name, p_args: mbArgs(args) }); } catch (eJ) { return Promise.resolve(null); }
++    var to = setTimeout(function () { if (ctl) ctl.abort(); }, 4000);
++    return fetch(t.url + "/rest/v1/rpc/rb_mb_read", { method: "POST", headers: { apikey: t.key, Authorization: "Bearer " + t.token, "Content-Type": "application/json" }, body: a, signal: ctl ? ctl.signal : undefined })
++      .then(function (r) {
++        clearTimeout(to);
++        if (r.status === 404 || r.status === 401 || r.status === 403) MB_OFF = Date.now();      // SQL 이주 전 · 토큰 문제 — 10분 동안 서버 길
++        if (!r.ok) throw new Error("mb " + r.status);
++        return r.json();
++      })
++      .then(function (x) {
++        if (!x || typeof x.d !== "string") { MB_N.miss++; return null; }
++        var v = JSON.parse(x.d); if (v !== null && v !== undefined) MB_N.hit++; return v;
++      }, function (e) { clearTimeout(to); throw e; });
++  }
+   function sbTabOk(k) { return !!(SB_TOK && SB_TOK.tabs && SB_TOK.tabs.indexOf(k) > -1 && Date.now() < SB_TOK.exp - 60000); }
+   /** f317: Supabase 는 한 번에 1000줄까지 — 1000줄씩 이어 받는다(뒤 묶음은 동시에) */
+   function sbGetAll(path) {
+diff -ruN -x .clasp.json cn618/Supabase.js cn620/Supabase.js
+--- cn618/Supabase.js	2026-11-30 05:57:49.108742553 +0000
++++ cn620/Supabase.js	2026-11-30 06:03:09.119108177 +0000
+@@ -316,6 +316,8 @@
+   { id: 'm231_md_notice', sql: "-- m231_md_notice — 공지 메모(현황 오른쪽 세 칸 · 자동 저장)를 Supabase 원본으로. 저장은 그 자리에서(진짜 저장 시각 · 판 번호), 읽기도 Supabase 에서.\n-- 원본: rb_conf 'notice' = { texts[3], by, at(ms), ver }. 예전 속성 rb.notice 는 서버 1분 작업이 판 번호가 다르면 사본으로(끄면 그대로 예전 길).\n-- 규칙 = Code.js apiSaveNotice: 세 칸 · 칸마다 String(x).slice(0, 2000)(UTF-16 길이 — 4바이트 글자가 있고 1000자 넘으면 RB_FALLBACK) · by = 저장한 사람 · at = 지금(ms).\n-- 판 번호 ver: 저장마다 +1. 읽기(rb_md_notice_get · 서버 apiNotice)는 ver 를 같이 준다 — 화면은 자기가 저장한 판보다 옛 판을 받으면 칸을 덮지 않는다(자동 저장 되돌림 막기).\n-- rb_ver 'n'(변경 번호) — 다른 화면이 loadNotice 로 다시 읽는다.\n\ncreate or replace function rb_md_notice_ready() returns jsonb language plpgsql security definer set search_path = public as $f$\ndeclare c jsonb;\nbegin\n  select v into c from rb_conf where k = 'mdNoticeConf';\n  if c is null or coalesce(c->>'on', '') <> '1' then raise exception 'RB_FALLBACK 공지 직접 저장 꺼짐(%)', coalesce(c->>'why', '설정 없음'); end if;\n  if not exists (select 1 from rb_conf where k = 'notice') then raise exception 'RB_FALLBACK 공지 원본 없음(처음 채우기 전)'; end if;\n  return c;\nend $f$;\n\ncreate or replace function rb_md_notice_out(v jsonb) returns jsonb language sql immutable as $f$\n  select jsonb_build_object('texts', jsonb_build_array(coalesce(v->'texts'->>0, ''), coalesce(v->'texts'->>1, ''), coalesce(v->'texts'->>2, '')),\n    'by', coalesce(v->>'by', ''), 'at', coalesce((v->>'at')::bigint, 0), 'ver', coalesce((v->>'ver')::bigint, 0)) $f$;\n\ncreate or replace function rb_md_notice_do(e text, p_texts jsonb, p_raw boolean) returns jsonb language plpgsql security definer set search_path = public as $f$\ndeclare t jsonb; x jsonb; arr text[] := '{}'; s text; i int; ms bigint := (extract(epoch from clock_timestamp()) * 1000)::bigint; cur jsonb; nv jsonb;\nbegin\n  perform pg_advisory_xact_lock(hashtext('rb_md_notice'));\n  perform rb_md_notice_ready();\n  -- Array.isArray(texts) ? texts : [texts]\n  t := case when jsonb_typeof(p_texts) = 'array' then p_texts else jsonb_build_array(p_texts) end;\n  for i in 0 .. 2 loop\n    x := t->i;\n    -- String(t[i] == null ? '' : t[i]) — 글자 · 숫자 · 참거짓만(객체 · 배열은 '[object Object]' 등이라 서버 길)\n    if x is null or jsonb_typeof(x) = 'null' then s := '';\n    elsif jsonb_typeof(x) = 'string' then s := x #>> '{}';\n    elsif jsonb_typeof(x) = 'boolean' then s := x #>> '{}';\n    elsif jsonb_typeof(x) = 'number' and (x #>> '{}') ~ '^-?(0|[1-9][0-9]{0,14})(\\.[0-9]{0,11}[1-9])?$' then s := x #>> '{}';\n    else raise exception 'RB_FALLBACK 공지 칸 모양'; end if;\n    if not p_raw then\n      if s ~ '[\\U00010000-\\U0010FFFF]' and length(s) > 1000 then raise exception 'RB_FALLBACK 공지 글자(4바이트)'; end if;\n      s := left(s, 2000);\n    end if;      -- p_raw: 서버 길이 이미 String(x).slice(0, 2000) 한 글자\n    arr := arr || s;\n  end loop;\n  select c.v into cur from rb_conf c where c.k = 'notice';\n  nv := jsonb_build_object('texts', to_jsonb(arr), 'by', e, 'at', ms, 'ver', coalesce((cur->>'ver')::bigint, 0) + 1);\n  update rb_conf set v = nv, at = now() where k = 'notice';\n  insert into rb_ver (k, v, at) values ('n', ms::text || ':' || e, now()) on conflict (k) do update set v = excluded.v, at = excluded.at;\n  return rb_md_notice_out(nv);\nend $f$;\n\n-- 화면(세션)\ncreate or replace function rb_md_notice_save(p_token text, p_texts jsonb) returns jsonb language plpgsql security definer set search_path = public as $f$\ndeclare e text := rb_me(p_token); ed boolean;\nbegin\n  if e is null then raise exception 'RB_SESSION'; end if;\n  select editor into ed from rb_session where token = p_token;\n  if not coalesce(ed, false) then raise exception 'RB_SESSION 저장 권한 확인'; end if;\n  return rb_md_notice_do(e, p_texts, false);\nend $f$;\n-- 화면 읽기(세션 — 보기 전용도 읽음)\ncreate or replace function rb_md_notice_get(p_token text) returns jsonb language plpgsql security definer set search_path = public as $f$\ndeclare nv jsonb;\nbegin\n  if rb_me(p_token) is null then raise exception 'RB_SESSION'; end if;\n  perform rb_md_notice_ready();\n  select c.v into nv from rb_conf c where c.k = 'notice';\n  return rb_md_notice_out(nv);\nend $f$;\n-- 서버 길(서비스 키) — apiSaveNotice 가 켜져 있으면 같은 함수로(저장 길 하나)\ncreate or replace function rb_md_notice_srv(p_email text, p_texts jsonb, p_raw boolean default false) returns jsonb language plpgsql security definer set search_path = public as $f$\nbegin return rb_md_notice_do(p_email, p_texts, coalesce(p_raw, false)); end $f$;\n-- 처음 채우기(서버 — 속성 rb.notice) · 켜기/끄기(같은 잠금)\ncreate or replace function rb_md_notice_conf_put(p_conf jsonb, p_seed jsonb) returns jsonb language plpgsql security definer set search_path = public as $f$\ndeclare cur jsonb;\nbegin\n  perform pg_advisory_xact_lock(hashtext('rb_md_notice'));\n  select v into cur from rb_conf where k = 'notice';\n  if cur is null and p_seed is not null and jsonb_typeof(p_seed) = 'object' then\n    insert into rb_conf(k, v, at) values ('notice', jsonb_build_object('texts', coalesce(p_seed->'texts', '[\"\",\"\",\"\"]'::jsonb), 'by', coalesce(p_seed->>'by', ''), 'at', coalesce((p_seed->>'at')::bigint, 0), 'ver', 1), now());\n  end if;\n  insert into rb_conf(k, v, at) values ('mdNoticeConf', p_conf, now()) on conflict (k) do update set v = excluded.v, at = excluded.at;\n  select v into cur from rb_conf where k = 'notice';\n  return case when cur is null then null else rb_md_notice_out(cur) end;\nend $f$;\n\nrevoke all on function rb_md_notice_ready() from public, anon, authenticated;\nrevoke all on function rb_md_notice_do(text, jsonb, boolean) from public, anon, authenticated;\nrevoke all on function rb_md_notice_srv(text, jsonb, boolean) from public, anon, authenticated;\nrevoke all on function rb_md_notice_conf_put(jsonb, jsonb) from public, anon, authenticated;\ngrant execute on function rb_md_notice_save(text, jsonb) to anon, authenticated;\ngrant execute on function rb_md_notice_get(text) to anon, authenticated;\n" },
+   // f618: rb_once 허용 목록에 m230 · m231 저장 함수(지금 live 정의에 이름만 더함)
+   { id: 'm232_md_once', sql: "-- m232_md_once (f618): rb_once 허용 목록에 rb_md_cr_save · rb_md_notice_save 를 더한다.\n--   지금 live 의 rb_once 정의를 그대로 읽어 ok[] 맨 앞에 이름만 넣는다(다른 세션이 더한 이름을 지우지 않게 · 이미 있으면 그대로).\ndo $m$\ndeclare d text; n text;\nbegin\n  select pg_get_functiondef('public.rb_once(text,text,text,jsonb)'::regprocedure) into d;\n  foreach n in array array['rb_md_cr_save','rb_md_notice_save'] loop\n    if position(quote_literal(n) in d) = 0 then\n      if position('ok text[] := array[' in d) = 0 then raise exception 'rb_once 모양이 다름 — ok[] 를 못 찾음'; end if;\n      d := replace(d, 'ok text[] := array[', 'ok text[] := array[' || quote_literal(n) || ',');\n    end if;\n  end loop;\n  execute d;\nend $m$;\n" },
++  // f614(mb): 읽기 사본(MbSnap.js) — rb_mb_ev · rb_mb_snap · rb_mb_want · 트리거 · rb_mb_read(authenticated) 등
++  { id: 'm210_mb_snap', sql: "-- m210_mb_snap: 읽기 사본(서버가 만든 읽기 결과) + 바뀜 기록(트리거 · 넣기만 — 줄 잠금 없음)\n-- 화면은 rb_mb_read(fn, args) 한 번으로: 사본이 지금도 맞으면 그 결과, 아니면 miss(+ 1분 작업이 만들 '원함' 기록)\ncreate table if not exists rb_mb_ev (\n  id bigserial primary key,\n  k text not null,\n  x xid8 not null default pg_current_xact_id(),\n  at timestamptz not null default now(),\n  c boolean not null default false\n);\ncreate index if not exists rb_mb_ev_x on rb_mb_ev (x);\ncreate index if not exists rb_mb_ev_at on rb_mb_ev (at);\ncreate table if not exists rb_mb_snap (\n  k text primary key,\n  fn text not null,\n  args jsonb not null,\n  deps text[] not null,\n  ign text[] not null default '{}',\n  snap text not null,\n  at timestamptz not null,\n  ttl int not null,\n  build text not null,\n  d text not null,\n  put_at timestamptz not null default now()\n);\ncreate table if not exists rb_mb_want (\n  k text primary key,\n  fn text not null,\n  args jsonb not null,\n  n int not null default 1,\n  at timestamptz not null default now()\n);\nalter table rb_mb_ev enable row level security;\nalter table rb_mb_snap enable row level security;\nalter table rb_mb_want enable row level security;\nrevoke all on table rb_mb_ev, rb_mb_snap, rb_mb_want from anon, authenticated;\ngrant all on table rb_mb_ev, rb_mb_snap, rb_mb_want to service_role;\ngrant usage, select on sequence rb_mb_ev_id_seq to service_role;\n\n-- 화면이 물을 수 있는 함수(서버 MB_SNAP_FNS 와 같은 목록)\ncreate or replace function rb_mb_fns_() returns text[] language sql immutable as $$\n  select array['apiDailyReport','apiDailyList','apiDailyFbSync','apiBomGet','apiBomList','apiBomCodes','apiBomAllRows','apiBomSetXAll',\n    'apiBomSemiPins','apiBomTypes','apiHfAll','apiBomSearch','apiBomWhereUsed','apiPoLastPrices','apiItems','apiItemDbList','apiItemDbRefs',\n    'apiVendors','apiQualityAll','apiPoPendList','apiItemLinksMany','apiIssueOpen','apiIssueList','apiIssueAll','apiCloseList','apiNegoData',\n    'apiNotice','apiScheduleRows']::text[]\n$$;\ncreate or replace function rb_mb_key_(p_fn text, p_args jsonb) returns text language sql immutable as $$ select p_fn || ':' || md5(p_args::text) $$;\n\n-- 바뀜 기록 넣기(트리거 · 서버 공통)\ncreate or replace function rb_mb_ev_add(p_keys text[], p_claim boolean default false) returns void\nlanguage sql security definer set search_path = public as $$\n  insert into rb_mb_ev (k, c) select distinct k, coalesce(p_claim, false) from unnest(p_keys) k where k is not null and k <> '' order by 1;\n$$;\n\n-- 트리거 함수들(문장마다 한 번 · 바뀐 칸이 있을 때만)\ncreate or replace function rb_mb_tr_sr() returns trigger language plpgsql security definer set search_path = public as $$\nbegin\n  if TG_OP = 'INSERT' then\n    insert into rb_mb_ev (k) select distinct 'sr:' || tab from mb_nt order by 1;\n  elsif TG_OP = 'UPDATE' then\n    insert into rb_mb_ev (k) select distinct 'sr:' || n.tab from mb_nt n left join mb_ot o on o.tab = n.tab and o.row = n.row\n      where o.tab is null or o.cells is distinct from n.cells order by 1;\n  else\n    insert into rb_mb_ev (k) select distinct 'sr:' || tab from mb_ot order by 1;\n  end if;\n  return null;\nexception when others then return null;      -- f619: 바뀜 기록이 실패해도 저장은 그대로\nend $$;\ncreate or replace function rb_mb_tr_bom() returns trigger language plpgsql security definer set search_path = public as $$\ndeclare ks text[];\nbegin\n  if TG_OP = 'INSERT' then\n    select array_agg(distinct 'bom:' || upper(trim(coalesce(product, '')))) into ks from mb_nt;\n  elsif TG_OP = 'UPDATE' then\n    select array_agg(distinct x) into ks from (\n      select 'bom:' || upper(trim(coalesce(n.product, ''))) x from mb_nt n left join mb_ot o on o.id = n.id\n        where o.id is null or (to_jsonb(o) - 'synced_at') is distinct from (to_jsonb(n) - 'synced_at')\n      union select 'bom:' || upper(trim(coalesce(o.product, ''))) from mb_ot o join mb_nt n on n.id = o.id\n        where (to_jsonb(o) - 'synced_at') is distinct from (to_jsonb(n) - 'synced_at')) q;\n  else\n    select array_agg(distinct 'bom:' || upper(trim(coalesce(product, '')))) into ks from mb_ot;\n  end if;\n  if ks is not null then perform rb_mb_ev_add(ks || array['bom']); end if;\n  return null;\nexception when others then return null;      -- f619: 바뀜 기록이 실패해도 저장은 그대로\nend $$;\ncreate or replace function rb_mb_tr_bl() returns trigger language plpgsql security definer set search_path = public as $$\ndeclare ks text[];\nbegin\n  if TG_OP = 'DELETE' then select array_agg(distinct 'bl:' || upper(trim(coalesce(product, '')))) into ks from mb_ot;\n  else select array_agg(distinct 'bl:' || upper(trim(coalesce(product, '')))) into ks from mb_nt; end if;\n  if ks is not null then perform rb_mb_ev_add(ks || array['bl']); end if;\n  return null;\nexception when others then return null;      -- f619: 바뀜 기록이 실패해도 저장은 그대로\nend $$;\ncreate or replace function rb_mb_cfv_(v jsonb) returns jsonb language sql immutable as $$\n  select case when jsonb_typeof(v) = 'object' then v - 'at' else v end\n$$;\ncreate or replace function rb_mb_tr_cf() returns trigger language plpgsql security definer set search_path = public as $$\nbegin\n  if TG_OP = 'INSERT' then\n    insert into rb_mb_ev (k) select distinct 'cf:' || k from mb_nt order by 1;\n  elsif TG_OP = 'UPDATE' then\n    insert into rb_mb_ev (k) select distinct 'cf:' || n.k from mb_nt n left join mb_ot o on o.k = n.k\n      where o.k is null or rb_mb_cfv_(o.v) is distinct from rb_mb_cfv_(n.v) order by 1;\n  else\n    insert into rb_mb_ev (k) select distinct 'cf:' || k from mb_ot order by 1;\n  end if;\n  return null;\nexception when others then return null;      -- f619: 바뀜 기록이 실패해도 저장은 그대로\nend $$;\ncreate or replace function rb_mb_tr_job() returns trigger language plpgsql security definer set search_path = public as $$\nbegin\n  if TG_OP = 'INSERT' then\n    insert into rb_mb_ev (k) select distinct 'job:' || tab from mb_nt order by 1;\n  elsif TG_OP = 'UPDATE' then\n    -- 가져감(done_at 찍음)은 c=true — 그 뒤 90초 안에 만든 사본은 반영 전 값일 수 있어 안 믿는다\n    insert into rb_mb_ev (k, c) select 'job:' || n.tab, bool_or(n.done_at is not null) from mb_nt n join mb_ot o on o.id = n.id\n      where o.done_at is distinct from n.done_at group by n.tab order by 1;\n  end if;\n  return null;\nexception when others then return null;      -- f619: 바뀜 기록이 실패해도 저장은 그대로\nend $$;\ncreate or replace function rb_mb_tr_ver() returns trigger language plpgsql security definer set search_path = public as $$\nbegin\n  if TG_OP = 'INSERT' then\n    insert into rb_mb_ev (k) select distinct 'v:' || k from mb_nt order by 1;\n  else\n    insert into rb_mb_ev (k) select distinct 'v:' || n.k from mb_nt n left join mb_ot o on o.k = n.k where o.k is null or o.v is distinct from n.v order by 1;\n  end if;\n  return null;\nexception when others then return null;      -- f619: 바뀜 기록이 실패해도 저장은 그대로\nend $$;\ncreate or replace function rb_mb_tr_one() returns trigger language plpgsql security definer set search_path = public as $$\nbegin\n  perform rb_mb_ev_add(array[TG_ARGV[0]]);\n  return null;\nexception when others then return null;      -- f619: 바뀜 기록이 실패해도 저장은 그대로\nend $$;\n\ndo $mb$\ndeclare t record;\nbegin\n  -- 다시 돌려도 되게\n  for t in select * from (values ('sheet_rows','rb_mb_tr_sr'),('bom_rows','rb_mb_tr_bom'),('bom_log','rb_mb_tr_bl'),('rb_conf','rb_mb_tr_cf'),('rb_tab_job','rb_mb_tr_job'),('rb_ver','rb_mb_tr_ver')) v(tb, fn) loop\n    if to_regclass('public.' || t.tb) is null then continue; end if;\n    execute format('drop trigger if exists rb_mb_i on %I', t.tb);\n    execute format('drop trigger if exists rb_mb_u on %I', t.tb);\n    execute format('drop trigger if exists rb_mb_d on %I', t.tb);\n    execute format('create trigger rb_mb_i after insert on %I referencing new table as mb_nt for each statement execute function %I()', t.tb, t.fn);\n    if t.tb in ('bom_log') then\n      execute format('create trigger rb_mb_u after update on %I referencing new table as mb_nt for each statement execute function %I()', t.tb, t.fn);\n    else\n      execute format('create trigger rb_mb_u after update on %I referencing old table as mb_ot new table as mb_nt for each statement execute function %I()', t.tb, t.fn);\n    end if;\n    if t.tb not in ('rb_tab_job', 'rb_ver') then\n      execute format('create trigger rb_mb_d after delete on %I referencing old table as mb_ot for each statement execute function %I()', t.tb, t.fn);\n    end if;\n  end loop;\n  -- 일일보고 원본(m115) — 있을 때만\n  for t in select * from (values ('rb_daily','dly'),('rb_dly_hide','dh')) v(tb, k) loop\n    if to_regclass('public.' || t.tb) is null then continue; end if;\n    execute format('drop trigger if exists rb_mb_a on %I', t.tb);\n    execute format('create trigger rb_mb_a after insert or update or delete on %I for each statement execute function rb_mb_tr_one(%L)', t.tb, t.k);\n  end loop;\nend $mb$;\n\n-- 사본이 지금도 맞는지: '' = 맞음, 아니면 까닭\ncreate or replace function rb_mb_why_(p_k text) returns text language plpgsql stable security definer set search_path = public as $$\ndeclare s rb_mb_snap; c jsonb; sn pg_snapshot;\nbegin\n  select v into c from rb_conf where k = 'mbConf';\n  if c is null or c->>'on' is distinct from '1' then return 'off'; end if;\n  select * into s from rb_mb_snap where rb_mb_snap.k = p_k;\n  if not found then return 'none'; end if;\n  if s.build is distinct from c->>'build' then return 'build'; end if;\n  if s.at < now() - make_interval(secs => s.ttl) then return 'ttl'; end if;\n  sn := s.snap::pg_snapshot;\n  if exists (select 1 from rb_mb_ev e where e.x >= pg_snapshot_xmin(sn) and not pg_visible_in_snapshot(e.x, sn)\n       and e.k like any (s.deps) and not (e.k like any (s.ign))) then return 'ver'; end if;\n  if exists (select 1 from rb_mb_ev e where e.c and e.at > s.at - interval '90 seconds' and e.at <= s.at + interval '2 seconds'\n       and e.k like any (s.deps) and not (e.k like any (s.ign))) then return 'claim'; end if;\n  return '';\nend $$;\n\n-- 화면(읽기 JWT · authenticated): 사본 한 번에\ncreate or replace function rb_mb_read(p_fn text, p_args jsonb) returns jsonb language plpgsql security definer set search_path = public as $$\ndeclare v_k text; why text; s rb_mb_snap;\nbegin\n  if p_fn is null or not (p_fn = any (rb_mb_fns_())) or p_args is null or jsonb_typeof(p_args) <> 'array' or length(p_args::text) > 4000 then\n    return jsonb_build_object('miss', 'arg');\n  end if;\n  v_k := rb_mb_key_(p_fn, p_args);\n  why := rb_mb_why_(v_k);\n  if why = '' then\n    select * into s from rb_mb_snap where rb_mb_snap.k = v_k;\n    return jsonb_build_object('d', s.d, 'at', s.at);\n  end if;\n  if why <> 'off' then\n    insert into rb_mb_want (k, fn, args) values (v_k, p_fn, p_args)\n      on conflict (k) do update set n = rb_mb_want.n + 1, at = now();\n  end if;\n  return jsonb_build_object('miss', why);\nend $$;\n\n-- 서버(서비스 키): 지금 스냅숏(계산 시작 전에) · 사본 넣기 · 맞는지 여러 개 · 원함 목록 · 정리\ncreate or replace function rb_mb_vm() returns jsonb language sql volatile security definer set search_path = public as $$\n  select jsonb_build_object('snap', pg_current_snapshot()::text, 'at', now())\n$$;\ncreate or replace function rb_mb_put(p_rows jsonb) returns int language plpgsql security definer set search_path = public as $$\ndeclare r jsonb; n int := 0;\nbegin\n  for r in select * from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop\n    if not ((r->>'fn') = any (rb_mb_fns_())) then continue; end if;\n    insert into rb_mb_snap (k, fn, args, deps, ign, snap, at, ttl, build, d, put_at)\n    values (rb_mb_key_(r->>'fn', r->'args'), r->>'fn', r->'args',\n      array(select jsonb_array_elements_text(r->'deps')), array(select jsonb_array_elements_text(coalesce(r->'ign', '[]'::jsonb))),\n      r->>'snap', (r->>'at')::timestamptz, (r->>'ttl')::int, r->>'build', r->>'d', now())\n    on conflict (k) do update set fn = excluded.fn, args = excluded.args, deps = excluded.deps, ign = excluded.ign, snap = excluded.snap,\n      at = excluded.at, ttl = excluded.ttl, build = excluded.build, d = excluded.d, put_at = now()\n    where rb_mb_snap.at <= excluded.at;      -- 늦게 온 옛 계산이 새것을 덮지 않게\n    n := n + 1;\n  end loop;\n  return n;\nend $$;\ncreate or replace function rb_mb_stale(p_list jsonb) returns jsonb language sql stable security definer set search_path = public as $$\n  select coalesce(jsonb_agg(jsonb_build_object('i', i - 1, 'why', w)), '[]'::jsonb) from (\n    select i, rb_mb_why_(rb_mb_key_(e->>'fn', e->'args')) w from jsonb_array_elements(coalesce(p_list, '[]'::jsonb)) with ordinality t(e, i)\n  ) q where w <> ''\n$$;\ncreate or replace function rb_mb_wants(p_hours int, p_lim int) returns jsonb language sql stable security definer set search_path = public as $$\n  select coalesce(jsonb_agg(jsonb_build_object('fn', fn, 'args', args, 'n', n) order by n desc, at desc), '[]'::jsonb) from (\n    select * from rb_mb_want w where w.at > now() - make_interval(hours => p_hours) and rb_mb_why_(w.k) not in ('', 'off')\n    order by n desc, at desc limit p_lim) q\n$$;\ncreate or replace function rb_mb_gc() returns void language sql security definer set search_path = public as $$\n  delete from rb_mb_ev where at < now() - interval '2 days';\n  delete from rb_mb_want where at < now() - interval '3 days';\n  delete from rb_mb_snap where put_at < now() - interval '3 days';\n$$;\n\nrevoke all on function rb_mb_read(text, jsonb) from public, anon;\ngrant execute on function rb_mb_read(text, jsonb) to authenticated;\nrevoke all on function rb_mb_ev_add(text[], boolean) from public, anon, authenticated;\nrevoke all on function rb_mb_vm() from public, anon, authenticated;\nrevoke all on function rb_mb_put(jsonb) from public, anon, authenticated;\nrevoke all on function rb_mb_stale(jsonb) from public, anon, authenticated;\nrevoke all on function rb_mb_wants(int, int) from public, anon, authenticated;\nrevoke all on function rb_mb_gc() from public, anon, authenticated;\nrevoke all on function rb_mb_why_(text) from public, anon, authenticated;\ngrant execute on function rb_mb_ev_add(text[], boolean), rb_mb_vm(), rb_mb_put(jsonb), rb_mb_stale(jsonb), rb_mb_wants(int, int), rb_mb_gc(), rb_mb_why_(text) to service_role;\n" },
+ ];
+ // f394: 할 일 길(rb_pj_add)에 샘플 회차 지우기 · 프로젝트 수정(이름 바꾸기 빼고) — m037 의 rb_pj_do 목록 + 2개(나머지 내용은 그대로)
+ 
+@@ -587,3 +589,5 @@
+ 
+ // f508: m156(sf2) · m162(sf3) 둘 다 rb_bom_fixmany_core 를 다시 만들어 뒤것이 앞것을 지움 → 두 고침을 합친 정의(3-way · 로컬 시험 둘 다 통과)
+ 
++// f614: 첫 화면 · 다시 읽기를 화면이 Supabase 사본으로(rb_ma_boot · rb_ma_ver — MaBoot.js)
++SB_MIGRATIONS.push({ id: 'm200_ma_boot', sql: "-- m200_ma_boot — 첫 화면 · 다시 읽기를 화면이 Supabase 사본으로(f614 · MaBoot.js)\n-- 화면(읽기 JWT · authenticated)이 이 함수 하나로 한 스냅숏(한 문장)에서: 서버가 올린 표시(rb_conf 'maConf' — 속성 · 설정 사본 · 머리글 캐시 · 부가정보)\n-- + 그 모드의 사본 줄(발주 DB · 진행 · 지급 / 샘플 · 샘플진행) + 상신 대기(poPend) + 변경 번호(rb_ver)를 받는다.\n-- 사본이 늦을 수 있으면 {off: 이유} → 화면은 예전 서버 길:\n--   표시 없음 · 그 모드 꺼짐(서버가 본 Supabase 먼저 꺼짐 · 시트 앞섬 · 부가정보) · 표시가 10분 넘음(1분 작업 멈춤) ·\n--   설정 · 단계 캐시를 버린 뒤 새 표시 전(maMetaGen ≠ maConf.mg) · 진행 장부(pgJ)에 그 모드 건이 남음.\n-- p_what: 'boot'(첫 화면) · 'prog'(진행 기록만 — apiProgressOnly) · 'lines'(지급 줄만 — apiLinesOnly · apiGetLines)\ncreate or replace function rb_ma_boot(p_mode text, p_what text default 'boot') returns jsonb\nlanguage plpgsql stable security definer set search_path = public as $f$\ndeclare\n  m text := case when p_mode = 'sample' then 'sample' else 'po' end;\n  w text := case when p_what in ('prog', 'lines') then p_what else 'boot' end;\n  c jsonb; cat timestamptz; mg jsonb; g jsonb; out jsonb; tabs jsonb := '{}'::jsonb; t text;\n  want text[];\nbegin\n  if w = 'lines' then m := 'po'; end if;\n  select v, at into c, cat from rb_conf where k = 'maConf';\n  if c is null then return jsonb_build_object('off', '표시 없음(maConf)'); end if;\n  if coalesce(c->'on'->>m, '0') <> '1' then return jsonb_build_object('off', coalesce(nullif(c->'why'->>m, ''), '꺼짐')); end if;\n  if cat < now() - interval '10 minutes' then return jsonb_build_object('off', '표시가 10분 넘게 안 올라옴(1분 작업)'); end if;\n  select v into mg from rb_conf where k = 'maMetaGen';\n  if mg is not null and coalesce(mg->>'g', '') <> coalesce(c->>'mg', '') then return jsonb_build_object('off', '설정 · 단계가 바뀐 뒤 새 표시 전'); end if;\n  if w <> 'lines' then\n    select v->'ids' into g from rb_conf where k = 'pgJ';\n    if jsonb_typeof(g) = 'object' and exists (select 1 from jsonb_object_keys(g) j where left(j, length(m) + 1) = m || ':') then\n      return jsonb_build_object('off', '진행 장부에 남은 저장');\n    end if;\n  end if;\n  want := case\n    when w = 'lines' then array['_실행판_지급']\n    when w = 'prog' then array[case when m = 'sample' then '_실행판_샘플진행' else '_실행판_진행' end]\n    when m = 'sample' then array['_실행판_샘플', '_실행판_샘플진행']\n    else array['_실행판_발주', '_실행판_진행', '_실행판_지급'] end;\n  foreach t in array want loop\n    tabs := tabs || jsonb_build_object(t, (select coalesce(jsonb_agg(jsonb_build_object('row', s.\"row\", 'cells', s.cells) order by s.\"row\"), '[]'::jsonb) from sheet_rows s where s.tab = t));\n  end loop;\n  out := jsonb_build_object('conf', c - 'why', 'tabs', tabs, 'ver', (select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) from rb_ver));\n  if w = 'boot' and m = 'po' then out := out || jsonb_build_object('poPend', (select v from rb_conf where k = 'poPend')); end if;\n  return out;\nend $f$;\nrevoke all on function rb_ma_boot(text, text) from public, anon;\ngrant execute on function rb_ma_boot(text, text) to authenticated;\n\n-- 새 판 확인(apiVer 대신) — doGet 이 올린 판 번호 · 처음 본 때 · 단계 새 순서 표시\ncreate or replace function rb_ma_ver() returns jsonb\nlanguage sql stable security definer set search_path = public as $f$\n  select jsonb_build_object('ver', (select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) from rb_ver), 'build', (select v from rb_conf where k = 'maBuild'))\n$f$;\nrevoke all on function rb_ma_ver() from public, anon;\ngrant execute on function rb_ma_ver() to authenticated;\n" });
