@@ -1,0 +1,109 @@
+--- /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn624/PageHtml.html	2026-12-01 02:15:25.262704794 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn625/PageHtml.html	2026-12-01 06:04:23.528622062 +0000
+@@ -237,6 +237,25 @@
+   .btn-solid { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+   .btn-solid:hover { background: var(--primary-2); border-color: var(--primary-2); color: var(--primary-ink); }
+   .btn-sm { padding: 3px 9px; font-size: 12px; border-radius: 6px; }
++  /* f625: 업체 샘플 옮기기 창 */
++  .vmv-ov { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 9500; display: flex; align-items: center; justify-content: center; padding: 16px; }
++  .vmv-box { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; width: min(640px, 100%); max-height: 86vh; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
++  .vmv-hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
++  .vmv-from { font-size: 12px; color: var(--ink-3); }
++  .vmv-q { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 14px; }
++  .vmv-opt { font-size: 12px; color: var(--ink-3); display: flex; gap: 5px; align-items: center; }
++  .vmv-list { overflow: auto; min-height: 120px; max-height: 46vh; border: 1px solid var(--line); border-radius: 6px; }
++  .vmv-it { display: block; width: 100%; text-align: left; padding: 7px 10px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; font: inherit; }
++  .vmv-it:hover { background: var(--surface-2); }
++  .vmv-it.on { background: var(--accent-soft); outline: 2px solid var(--accent); outline-offset: -2px; }
++  .vmv-nm { display: block; font-weight: 600; }
++  .vmv-mt { display: block; font-size: 12px; color: var(--ink-3); }
++  .vmv-st { color: var(--accent); }
++  .vmv-none { padding: 14px; color: var(--ink-3); font-size: 13px; }
++  .vmv-sum { font-size: 13px; line-height: 1.6; padding: 8px 10px; background: var(--surface-2); border-radius: 6px; }
++  .vmv-a { text-decoration: line-through; color: var(--ink-3); }
++  .vmv-b { font-weight: 700; color: var(--accent); }
++  .vmv-ft { display: flex; justify-content: flex-end; gap: 8px; }
+   .btn-quiet { border-color: transparent; background: transparent; color: var(--ink-3); }
+   .btn-quiet:hover { color: var(--primary-2); }
+   .btn-danger:hover { border-color: #b3261e; color: #b3261e; }
+@@ -9013,28 +9032,61 @@
+     var k = sl.getAttribute("data-qtcomp"), Q = sInfo(row, "qt"), o = Object.assign({}, Q[k] || {}); delete o._at; delete o._by; o.gwpComp = sl.value;
+     spInfoSave(row, "qt", [{ sub: k, val: o }], function (r, er) { if (er) toast("저장 실패: " + (er.message || er)); else toast(sl.value ? "GWP 구성품 [" + sl.value + "] 견적으로 보냅니다(5분 안)" : "GWP 구성품 지정을 풀었습니다"); });
+   }, true);
+-  /* f596: 업체 샘플을 다른 프로젝트로 — 이름 일부를 넣으면 찾아서 번호로 고른다 */
++  /* f596 → f625(담당자: 이름 일부 · 번호 입력은 잘못 옮기기 쉬움): 업체 샘플을 다른 프로젝트로 — 목록 창에서 눈으로 보고 고른 뒤, 무엇이 어디로 가는지 확인하고 옮긴다 */
++  function vmoveStatus(r) { var se = typeof sampleEnd === "function" ? sampleEnd(r) : ""; return se === "done" ? "완료" : se === "drop" ? "드롭" : "진행 중"; }
++  function vmovePick(row, vn, done) {
++    var nz = function (s) { return String(s || "").toLowerCase().replace(/\s+/g, ""); }, bg = function (s) { var o = []; for (var i = 0; i < s.length - 1; i++) o.push(s.slice(i, i + 2)); return o.length ? o : [s]; };
++    var all = (DATA.rows || []).filter(function (r) { return r.projKey && r.projKey !== row.projKey && r.name; });
++    var mine = (row.vendors || []).filter(function (x) { return x.name === vn; });
++    var ov = document.createElement("div"); ov.className = "vmv-ov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true");
++    ov.innerHTML = '<div class="vmv-box"><div class="vmv-hd"><b>[' + esc(vn) + '] 샘플을 다른 프로젝트로 옮기기</b><button type="button" class="btn btn-sm btn-quiet" data-vmx="1" aria-label="닫기">✕</button></div>' +
++      '<div class="vmv-from">지금 프로젝트: <b>' + esc(row.name) + '</b>' + (row.brand ? " · " + esc(row.brand) : "") + (row.code ? " · " + esc(row.code) : "") + ' — 옮길 것: 이 업체 샘플 회차 ' + mine.length + '줄 · 진행 기록 · 견적</div>' +
++      '<input type="search" class="vmv-q" placeholder="옮길 프로젝트 이름 · 품목코드 · 브랜드로 찾기" autocomplete="off">' +
++      '<label class="vmv-opt"><input type="checkbox" class="vmv-all"> 완료 · 드롭 프로젝트도 보기</label>' +
++      '<div class="vmv-list" role="listbox"></div>' +
++      '<div class="vmv-sum" aria-live="polite">위 목록에서 옮길 프로젝트를 누르세요.</div>' +
++      '<div class="vmv-ft"><button type="button" class="btn" data-vmx="1">취소</button><button type="button" class="btn btn-solid" data-vmgo="1" disabled>옮기기</button></div></div>';
++    document.body.appendChild(ov);
++    var q = ov.querySelector(".vmv-q"), lst = ov.querySelector(".vmv-list"), sum = ov.querySelector(".vmv-sum"), go = ov.querySelector("[data-vmgo]"), chk = ov.querySelector(".vmv-all"), sel = null;
++    var close = function () { document.removeEventListener("keydown", onKey, true); ov.remove(); };
++    var onKey = function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
++    document.addEventListener("keydown", onKey, true);
++    var draw = function () {
++      var key = nz(q.value), KB = key ? bg(key) : null;
++      var L = all.filter(function (r) { return chk.checked || vmoveStatus(r) === "진행 중"; }).map(function (r) {
++        if (!key) return { r: r, s: 0 };
++        var hay = nz(r.name + " " + (r.code || "") + " " + (r.brand || ""));
++        if (hay.indexOf(key) > -1) return { r: r, s: 2 };
++        var NB = bg(nz(r.name)), hit = KB.filter(function (b) { return NB.indexOf(b) > -1; }).length; return { r: r, s: hit / KB.length };      // f597: 오타 · 띄어쓰기도 비슷하면
++      }).filter(function (x) { return !key || x.s >= 0.4; }).sort(function (a, b) { return b.s - a.s || String(b.r.reqAt || "").localeCompare(String(a.r.reqAt || "")); }).slice(0, 80);
++      if (sel && !L.some(function (x) { return x.r === sel; })) { sel = null; }
++      lst.innerHTML = L.length ? L.map(function (x, i) { var r = x.r, st = vmoveStatus(r);
++        return '<button type="button" class="vmv-it' + (r === sel ? " on" : "") + '" role="option" aria-selected="' + (r === sel) + '" data-vmi="' + i + '"><span class="vmv-nm">' + esc(r.name) + '</span>' +
++          '<span class="vmv-mt">' + [r.brand, r.code, r.reqAt ? "요청 " + r.reqAt : "", ownersOf(r).join(", "), (r.vendors || []).length + "개 업체"].filter(Boolean).map(esc).join(" · ") +
++          (st !== "진행 중" ? ' · <b class="vmv-st">' + st + "</b>" : "") + "</span></button>"; }).join("")
++        : '<div class="vmv-none">' + (key ? "'" + esc(q.value) + "' 와(과) 맞는 프로젝트가 없습니다" + (chk.checked ? "" : " — 완료 · 드롭도 보려면 위 체크") : "다른 프로젝트가 없습니다") + "</div>";
++      lst._L = L;
++      sum.innerHTML = sel ? '<b>[' + esc(vn) + ']</b> 샘플 ' + mine.length + '줄을<br><span class="vmv-a">' + esc(row.name) + '</span> → <span class="vmv-b">' + esc(sel.name) + (sel.brand ? " · " + esc(sel.brand) : "") + (sel.code ? " · " + esc(sel.code) : "") + "</span><br>로 옮깁니다(진행 기록 · 견적도 같이)." : "위 목록에서 옮길 프로젝트를 누르세요.";
++      go.disabled = !sel;
++    };
++    lst.addEventListener("click", function (e) { var it = e.target.closest("[data-vmi]"); if (!it) return; sel = lst._L[Number(it.getAttribute("data-vmi"))].r; draw(); go.focus(); });
++    q.addEventListener("input", draw); chk.addEventListener("change", draw);
++    ov.addEventListener("click", function (e) { if (e.target === ov || (e.target.closest && e.target.closest("[data-vmx]"))) close(); });
++    go.addEventListener("click", function () { if (!sel) return; var p = sel; close(); done(p); });
++    draw(); setTimeout(function () { q.focus(); }, 0);
++  }
+   document.addEventListener("click", function (e) {
+     var b = e.target.closest && e.target.closest("[data-vmove]"); if (!b) return;
+     var row = currentId && rowById(currentId); if (!row) return;
+-    var vn = b.getAttribute("data-vmove"), q = prompt("[" + vn + "] 샘플을 옮길 프로젝트 — 이름 일부를 넣으세요", ""); if (q == null || !String(q).trim()) return;
+-    // f597(담당자: '세라아미드 세럼'으로 찾으니 안 넘어감 — 이름 오타 · 띄어쓰기): 글자 두 개씩 겹치는 정도로 비슷한 이름도 찾는다(가까운 순)
+-    var nz = function (s) { return String(s || "").toLowerCase().replace(/\s+/g, ""); }, bg = function (s) { var o = []; for (var i = 0; i < s.length - 1; i++) o.push(s.slice(i, i + 2)); return o.length ? o : [s]; };
+-    var key = nz(q), KB = bg(key);
+-    var L = (DATA.rows || []).filter(function (r) { return r.projKey && r.projKey !== row.projKey && r.name; }).map(function (r) {
+-      var n0 = nz(r.name); if (n0.indexOf(key) > -1) return { r: r, s: 2 };
+-      var NB = bg(n0), hit = KB.filter(function (b) { return NB.indexOf(b) > -1; }).length; return { r: r, s: hit / KB.length };
+-    }).filter(function (x) { return x.s >= 0.4; }).sort(function (a, b) { return b.s - a.s; }).slice(0, 15).map(function (x) { return x.r; });
+-    if (!L.length) { alert("'" + q + "' 와(과) 비슷한 이름의 다른 프로젝트가 없습니다. 이름의 다른 부분으로 다시 찾아 주세요."); return; }
+-    var pick = L.length === 1 && nz(L[0].name).indexOf(key) > -1 ? (confirm("[" + vn + "] 샘플을 [" + L[0].name + "] 로 옮길까요?\n회차 줄 · 진행 기록 · 견적이 같이 옮겨집니다.") ? L[0] : null)
+-      : (function () { var a = prompt("옮길 프로젝트 번호를 넣으세요\n" + L.map(function (r, i) { return (i + 1) + ") " + r.name + (r.brand ? " · " + r.brand : "") + (r.reqAt ? " · " + r.reqAt : ""); }).join("\n"), "1"); var n = Number(a); return n >= 1 && n <= L.length ? L[n - 1] : null; })();
+-    if (!pick) return;
+-    b.disabled = true; busy(true);
+-    gsr().withSuccessHandler(function (r) {
+-      busy(false); toast("[" + vn + "] " + r.rows + "줄을 [" + pick.name + "] 로 옮겼습니다" + (r.quotes ? " · 견적 " + r.quotes : "") + (r.kept ? " (견적 " + r.kept + "칸은 같은 칸이 있어 그대로)" : "") + (r.err ? " · 기록 옮기기 오류: " + r.err : ""));
+-      lastSync = 0; setTimeout(revalidate, 300);
+-    }).withFailureHandler(function (er) { busy(false); b.disabled = false; alert("옮기지 못했습니다: " + optErr(er)); })
+-      .apiSampleMoveVendor(row.projKey, vn, pick.projKey, metaOf(row), metaOf(pick));
++    var vn = b.getAttribute("data-vmove");
++    vmovePick(row, vn, function (pick) {
++      b.disabled = true; busy(true);
++      gsr().withSuccessHandler(function (r) {
++        busy(false); toast("[" + vn + "] " + r.rows + "줄을 [" + pick.name + "] 로 옮겼습니다" + (r.quotes ? " · 견적 " + r.quotes : "") + (r.kept ? " (견적 " + r.kept + "칸은 같은 칸이 있어 그대로)" : "") + (r.err ? " · 기록 옮기기 오류: " + r.err : ""));
++        lastSync = 0; setTimeout(revalidate, 300);
++      }).withFailureHandler(function (er) { busy(false); b.disabled = false; alert("옮기지 못했습니다: " + optErr(er)); })
++        .apiSampleMoveVendor(row.projKey, vn, pick.projKey, metaOf(row), metaOf(pick));
++    });
+   }, true);
+   function spQtTab(row) {
+     var mk = spMk(row), V = qtVendors(row, mk), ro = DATA && DATA.canEdit === false, ed = QTEDIT === row.id && !ro, C = qtCalc(row, mk), R = sInfo(row, "req"), tp = spMkVal(row, mk, "tprice");
