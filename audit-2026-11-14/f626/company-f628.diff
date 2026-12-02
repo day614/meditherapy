@@ -1,0 +1,61 @@
+diff -ruN -x .clasp.json cn627/Bom.js cn628/Bom.js
+--- cn627/Bom.js	2026-12-02 08:32:09.278096857 +0000
++++ cn628/Bom.js	2026-12-02 08:40:20.066297487 +0000
+@@ -176,7 +176,7 @@
+   rows.sort(function (a, b) { return ((bo[a[0]] || 9) - (bo[b[0]] || 9)) || String(a[0]).localeCompare(String(b[0])) || String(a[1]).localeCompare(String(b[1])); });
+   // 실행판 시트 '원가표' 탭은 없앴다(2026-11-01 담당자 — 아무도 안 읽고 BOM 시트 원가검색_자동과 겹침). 원가는 BOM 시트 안에서 '실행판 최종 BOM' 탭 합계 수식으로.
+   try { var old = ss_().getSheetByName(RB_COST_TAB); if (old) ss_().deleteSheet(old); } catch (eO) { /* 넘어간다 */ }
+-  try { shareBomRefresh_(live ? list.filter(function (it) { return !it.code || live[String(it.code).toUpperCase()]; }) : list, rows); } catch (eS) { try { console.log('배포용 BOM · 원가표 실패: ' + eS.message); } catch (eS2) { /* 넘어간다 */ } }   // 배포용 파일도 같이(Share.js)
++  try { RB_SHARE_LIVE = live; shareBomRefresh_(live ? list.filter(function (it) { return !it.code || live[String(it.code).toUpperCase()]; }) : list, rows); } catch (eS) { try { console.log('배포용 BOM · 원가표 실패: ' + eS.message); } catch (eS2) { /* 넘어간다 */ } }   // 배포용 파일도 같이(Share.js)
+   return rows.length;
+ }
+ /**
+diff -ruN -x .clasp.json cn627/Code.js cn628/Code.js
+--- cn627/Code.js	2026-12-02 08:32:09.459282670 +0000
++++ cn628/Code.js	2026-12-02 08:40:20.071152098 +0000
+@@ -2027,7 +2027,7 @@
+ }
+ /** p = 진행 기록(체크 · 날짜) · l = 지급 줄 · r = 발주 DB(시트) — 화면은 바뀐 것만 다시 읽는다 */
+ /** 화면 코드 판 번호. 화면(브라우저 쪽) 코드를 바꿔 배포할 때마다 올린다 — 열어 둔 옛 화면에 새로고침 안내가 뜬다. */
+-var RB_BUILD = '2026-12-02f627';      // 2026-11-23 점검 수정 반영
++var RB_BUILD = '2026-12-02f628';      // 2026-11-23 점검 수정 반영
+ /** f189: Supabase 사본(지급 · 샘플 · 마감 · 이슈 등)은 사본 칸 모양이 바뀐 판 뒤에 만든 것이면 믿는다 — 예전엔 배포마다(판이 바뀌면) 사본을 버려
+  *  누가 화면을 다시 열고 1분 작업이 전체 맞추기를 할 때까지 저장이 느린 예전 길로 갔다(하루 배포가 잦아 5~9초 저장이 이어짐). 시트가 앞섰는지는 dirty · 지문이 따로 본다. */
+ var RB_MIRROR_MIN_N = 150;
+diff -ruN -x .clasp.json cn627/Share.js cn628/Share.js
+--- cn627/Share.js	2026-12-02 08:32:09.284995986 +0000
++++ cn628/Share.js	2026-12-02 08:40:20.067149841 +0000
+@@ -15,6 +15,7 @@
+   '단가', '통화', '환율', '임가공', '배송비/기타', '소요원가', '반제품 구성', '원가반영'];
+ var RB_SHARE_COL = { product: 2, cost: 18, costKey: 20 };        // 원가검색_자동 수식이 보는 칸(제품코드 B · 소요원가 R · 원가반영 T)
+ 
++var RB_SHARE_LIVE = null;      // f628: 품목 DB 에 있는 코드 { 코드: 1 } — 원가검색_자동에서 지운 품목 줄을 빼려고(costTableRefresh_ 가 넣음 · 못 읽었으면 null = 안 지움)
+ /** 배포용 = 기존 BOM 파일 */
+ function shareSS_() {
+   // 개인용(빈 시트) 판은 회사 BOM 파일을 열지 않고 자기 시트에 적는다 — 회사 공유 탭을 개인 데이터로 덮지 않게(2026-11-23 점검)
+@@ -202,7 +203,24 @@
+     if (cB >= 0) row[cB] = cr[0]; row[cCode] = cr[1]; if (cN >= 0) row[cN] = cr[2]; row[cM] = fM(r0); row[cP] = fP(r0); add.push(row);
+   });
+   if (n) { sh.getRange(2, cM + 1, n, 1).setValues(outM); sh.getRange(2, cP + 1, n, 1).setValues(outP); }
+-  if (add.length) { ensureRows_(sh, lr + add.length); sh.getRange(lr + 1, 1, add.length, lc).setValues(add); }
++  // f628(담당자: 삭제된 품목이 왜 자꾸 BOM 시트로 나가냐): 예전엔 붙이기만 하고 지운 품목 줄은 안 지워, 원가 수식만 남은 채(0 · 빈칸) 계속 남았다.
++  //   지우는 줄 = 품목 DB 에서 지운 코드 · 실행판 BOM 에도 없음 · 원가 칸이 실행판이 쓴 수식(= 실행판이 붙였던 줄). 손으로 넣은 줄(바코드 · 옛 코드 · 값만 있는 줄)은 그대로.
++  var gone = [], liveC = RB_SHARE_LIVE;
++  if (liveC && Object.keys(liveC).length > 100 && n) {
++    codes.forEach(function (r, i) {
++      var k = str_(r[0]).toUpperCase();
++      if (!k || liveC[k] || inBom[k]) return;
++      var f0 = String(fmM[i][0] || '');
++      if (f0.indexOf('SUMIFS(') > -1 && f0.indexOf(RB_SHARE_BOM_TAB) > -1) gone.push(i + 2);
++    });
++    if (gone.length > 50) gone = [];      // 너무 많으면(품목 DB 를 잘못 읽은 경우 등) 지우지 않는다
++    gone.slice().sort(function (a, b) { return b - a; }).forEach(function (r) { sh.deleteRow(r); });
++    if (gone.length) { lr -= gone.length; try { PropertiesService.getScriptProperties().setProperty('rb.shareGone', stamp + ' ' + gone.length + '줄 지움'); } catch (eG) { /* 넘어간다 */ } }
++  }
++  if (add.length) {
++    if (gone.length) add.forEach(function (row, j) { var r0 = lr + j + 1; row[cM] = fM(r0); row[cP] = fP(r0); });      // 줄을 지워 붙일 자리가 올라갔다 — 수식의 행 번호도
++    ensureRows_(sh, lr + add.length); sh.getRange(lr + 1, 1, add.length, lc).setValues(add);
++  }
+   var all = sh.getLastRow() - 1;
+   if (all > 0) { sh.getRange(2, cM + 1, all, 1).setNumberFormat('#,##0'); sh.getRange(2, cP + 1, all, 1).setNumberFormat('#,##0'); }
+   sh.getRange(1, (noteAt >= 0 ? noteAt : lc + 1) + 1).setValue('구매팀 실행판 자동 — 원가 VAT- · VAT+ = ' + RB_SHARE_BOM_TAB + ' 탭에서 그 품목코드 · 원가반영 Y 줄 소요원가 합계(수식 · VAT+ = ×1.1) · 실행판 BOM 에 없는 품목은 적힌 값 그대로 · BOM 갱신 ' + stamp);
