@@ -1,0 +1,104 @@
+diff -ruN -x .clasp.json cn626/Code.js cn627/Code.js
+--- cn626/Code.js	2026-12-02 07:31:14.433792845 +0000
++++ cn627/Code.js	2026-12-02 08:32:09.459282670 +0000
+@@ -2027,7 +2027,7 @@
+ }
+ /** p = 진행 기록(체크 · 날짜) · l = 지급 줄 · r = 발주 DB(시트) — 화면은 바뀐 것만 다시 읽는다 */
+ /** 화면 코드 판 번호. 화면(브라우저 쪽) 코드를 바꿔 배포할 때마다 올린다 — 열어 둔 옛 화면에 새로고침 안내가 뜬다. */
+-var RB_BUILD = '2026-12-02f626';      // 2026-11-23 점검 수정 반영
++var RB_BUILD = '2026-12-02f627';      // 2026-11-23 점검 수정 반영
+ /** f189: Supabase 사본(지급 · 샘플 · 마감 · 이슈 등)은 사본 칸 모양이 바뀐 판 뒤에 만든 것이면 믿는다 — 예전엔 배포마다(판이 바뀌면) 사본을 버려
+  *  누가 화면을 다시 열고 1분 작업이 전체 맞추기를 할 때까지 저장이 느린 예전 길로 갔다(하루 배포가 잦아 5~9초 저장이 이어짐). 시트가 앞섰는지는 dirty · 지문이 따로 본다. */
+ var RB_MIRROR_MIN_N = 150;
+diff -ruN -x .clasp.json cn626/PageHtml.html cn627/PageHtml.html
+--- cn626/PageHtml.html	2026-12-02 07:30:19.618700710 +0000
++++ cn627/PageHtml.html	2026-12-02 08:32:09.450448096 +0000
+@@ -20469,6 +20469,7 @@
+     bvPinsLoad();
+     opt = opt || {};
+     BV.order = opt.order || null; BV.semiCtx = null; BV._semiHop = 0; BV._semiManual = 0;
++    BV._openT = opt.code ? performance.now() : 0; BV._openFrom = opt.ngRow != null ? "새 발주" : opt.order ? "발주 상세" : "BOM 관리";      // f627: 열고 그려지기까지 시간 기록
+     BV.mods = {}; BV.ckPend = {}; BV.adds = []; BV.edit = null; BV.code = ""; BV.draft = null; BV.newProduct = null; BV.fix = null; BV.semi = null;
+     BV.nv = null; BV.keepCode = false; BV.nvChosen = false; BV.chgOn = false; BV.confForce = null; BV.assignTo = null; BV.ngRow = opt.ngRow != null ? opt.ngRow : null; BV.nvTarget = null; BV.toFirst = false; BV.prev = null;
+     REV.items = []; bomRevMode(false);
+@@ -21099,6 +21100,12 @@
+     b.hidden = !prev || !BV.code;
+     if (prev) { b.textContent = "← 이전 BOM (" + prev + ")"; b.title = prev + " BOM 으로 돌아가기"; }
+   }
++  /** f627: BOM 보기를 열고 처음 그려지기까지 — 속도 기록(3초 넘으면 요약 파일에 나옴) · src = 어디서 받은 값으로 그렸나 */
++  function bvOpenMark(src) {
++    if (!BV._openT) return;
++    var ms = performance.now() - BV._openT; BV._openT = 0;
++    try { perfLog("BOM 보기 그려짐(" + BV._openFrom + " · " + src + ")", ms, true); } catch (e) { /* 넘어간다 */ }
++  }
+   function bomLoad(code, force) {
+     bvDrop(false);      // 2026-11-25: 고르는 순간 남은 검색 타이머 · 늦게 올 결과를 끊는다
+     if (BV._leaveCancel) { BV._leaveCancel = 0; return; }      // 다른 품목으로 가려다 취소(저장 안 한 변경을 지키기로)
+@@ -21138,7 +21145,7 @@
+     bvSnapCount(code);
+     if (cached) {
+       var keepC = BV_GETC[code], keepT = BV_GETT[code], keepA = BV_ALL && BV_ALL[code];
+-      bvLoading(null); $("bomv-msg").textContent = ""; bomSet(cached);
++      bvLoading(null); $("bomv-msg").textContent = ""; bomSet(cached); bvOpenMark(fromSnap ? "브라우저 기억" : fresh ? "방금 받은 것" : "미리 받은 줄");
+       if (!fresh) {                       // bomSet 이 넣은 사본은 서버 확인 전 — 받아 둔 시각 · 모든 품목 줄을 원래대로
+         if (keepC) { BV_GETC[code] = keepC; BV_GETT[code] = keepT; } else { delete BV_GETC[code]; delete BV_GETT[code]; }
+         if (BV_ALL) { if (keepA) BV_ALL[code] = keepA; else delete BV_ALL[code]; }
+@@ -21157,7 +21164,7 @@
+         cached = sd; fromSnap = false;
+         var keepA2 = BV_ALL && BV_ALL[code], scS = wasSnap ? bvScrollSave() : null, r0s = BV.round;
+         bvLoading(null);
+-        if (wasSnap) { var mxS = bvPlan(bvCopy(sd.rows)); bomSet(sd, r0s && r0s <= mxS ? r0s : undefined); bvScrollRestore(scS); } else bomSet(sd);
++        if (wasSnap) { var mxS = bvPlan(bvCopy(sd.rows)); bomSet(sd, r0s && r0s <= mxS ? r0s : undefined); bvScrollRestore(scS); } else { bomSet(sd); bvOpenMark("Supabase"); }
+         delete BV_GETC[code]; delete BV_GETT[code]; if (BV_ALL) { if (keepA2) BV_ALL[code] = keepA2; else delete BV_ALL[code]; }
+         bvStale(false); if ($("bomv-msg").textContent.indexOf("앞서 본 BOM") === 0) $("bomv-msg").textContent = "";
+       }).catch(function () { /* 서버 값으로 */ });
+@@ -21205,7 +21212,7 @@
+           });
+           return;
+         }
+-        $("bomv-msg").textContent = BV.msgNext || ""; BV.msgNext = null; bomSet(d);
++        $("bomv-msg").textContent = BV.msgNext || ""; BV.msgNext = null; bomSet(d); bvOpenMark("서버(Supabase 못 씀)");
+         // BOM 검사에서 열었으면 돌아가는 길을 알려 준다(불러온 뒤에 — 불러오기 전에 쓰면 지워진다)
+         if (!$("bomv-revback").hidden) { var mm = $("bomv-msg"); mm.textContent = (mm.textContent ? mm.textContent + " · " : "") + "BOM 검사에서 열었습니다 — 고친 뒤 위쪽 [← BOM 검사로 돌아가기]."; }
+       };
+@@ -23173,8 +23180,10 @@
+     // 사급 자재 + (2026-10-30 담당자) 제조사와 업체가 다른 완제품 · 반제품(구성 완제품 · 반제품 — 제조사가 아니라 그 업체에 따로 발주)
+     var push = function (v, mult, from, maker) {
+       var c = String(v.code || "").toUpperCase(); if (!c || /^X$/.test(c) || seen[c] || c === BV.code || (from && c === from)) return;
+-      var vd = String(v.vendor || "").trim(), sag = String(v.buy || "").indexOf("사급") > -1, isP = PROD.test(String(v.type || ""));
+-      var sep = isP && (sag || (vd && maker && vd !== maker));
++      var vd = String(v.vendor || "").trim(), bb = String(v.buy || ""), sag = bb.indexOf("사급") > -1, isP = PROD.test(String(v.type || ""));
++      // f627(담당자: 사급자재가 이상하게 풀림): 제품 · 반제품 줄의 '턴키+사급'은 그 제조사가 만들고 안의 사급 자재만 우리가 대는 것 — 그 줄은 따로 발주가 아니다
++      //   (예전엔 '사급' 글자만 보고 같은 제조사 반제품 MX0121AA2 · MX0120AA2 를 따로 발주 줄로 넣었다). 따로 발주 = 순수 사급이거나 제조사와 업체가 다를 때
++      var sep = isP && ((sag && bb.indexOf("턴키") < 0) || (vd && maker && vd !== maker));
+       if (isP ? !sep : !sag) return;
+       var fx = bvNum(v.fx) || 1, u = bvNum(v.unit) + (bvNum(v.proc) + bvNum(v.ship)) / fx;          // 반제품 · 완제품은 임가공 · 배송비까지 그 업체 단가
+       seen[c] = 1; out.push({ code: c, type: v.type || "", name: v.name || "", vendor: vd, unit: isP ? Math.round(u * 10000) / 10000 : v.unit, cur: bvCur(v), per: (v.qty === "" || v.qty == null ? 1 : bvNum(v.qty)) * mult, from: from || "", sep: sep ? 1 : 0 });
+@@ -23182,7 +23191,8 @@
+     var act = bvRowsFor(BV.round), maker0 = vOf(act, BV.code);
+     act.forEach(function (v) { push(v, 1, "", maker0); });
+     act.forEach(function (p) {          // 세트 안 구성 완제품 — 그 완제품 BOM 최종 차수의 사급 자재 · 그 완제품 제조사와 업체가 다른 반제품(구성 완제품 수량만큼)
+-      var cc = String(p.code || "").toUpperCase(); if (!/^(제품|세트|구성제품)$/.test(String(p.type || "")) || cc === BV.code || !(BV.compBom || {})[cc]) return;
++      // f627: 반제품도 — 반제품 BOM 안의 사급 자재(튜브 등)를 반제품 소요량만큼(예전엔 구성 완제품만 봐서 MX0120AA2 의 사급 튜브 MP0136TB6 이 빠졌다)
++      var cc = String(p.code || "").toUpperCase(); if (!/^(제품|세트|구성제품|반제품)$/.test(String(p.type || "")) || cc === BV.code || !(BV.compBom || {})[cc]) return;
+       var rs = BV.compBom[cc].map(function (x) { return Object.assign({}, x); }), mx = bvPlan(rs), m = p.qty === "" || p.qty == null ? 1 : bvNum(p.qty);
+       var live = rs.filter(function (x) { return x._s <= mx && mx <= x._e; }), mk = vOf(live, cc) || String(p.vendor || "").trim();
+       live.forEach(function (x) { push(x, m, cc, mk); });
+diff -ruN -x .clasp.json cn626/PerfRun.js cn627/PerfRun.js
+--- cn626/PerfRun.js	2026-12-02 07:30:19.566909225 +0000
++++ cn627/PerfRun.js	2026-12-02 08:32:09.455139748 +0000
+@@ -358,7 +358,13 @@
+       var pv = function (k) { return str_(P.getProperty(k)).slice(0, 160) || '-'; }, mcf = '-';
+       try { if (typeof maConfBuild_ === 'function') { var mc0 = maConfBuild_(); mcf = ['po', 'sample'].map(function (m) { var o = mc0 && mc0.on && mc0.on[m]; return m + ' ' + (o === '1' ? '켜짐' : '꺼짐 ' + str_(mc0 && mc0.why && mc0.why[m])); }).join(' · '); } } catch (eMc) { mcf = '읽기 실패 ' + String(eMc.message).slice(0, 80); }
+       rows.push([now, '첫 화면 직접(f620 ma)', mcf, '끄개 ' + pv('rb.maBoot') + ' · 오류 ' + pv('rb.maErr'), '배포판 ' + pv('rb.buildDeployed') + ' · 이 코드 ' + RB_BUILD, '']);
+-      rows.push([now, '읽기 사본(f619 mb)', pv('rb.mbSnap'), '마지막 ' + pv('rb.mbSnapLast') + ' · 오류 ' + pv('rb.mbSnapErr'), '', '']);
++      var evTop = '-';      // f627: 최근 30분 사본을 낡게 만든 바뀜 기록(많은 순) — 사본이 왜 늘 틀리는지
++      try {
++        var evs = sbFetch_('get', '/rest/v1/rb_mb_ev?select=k&at=gte.' + encodeURIComponent(new Date(Date.now() - 1800000).toISOString()) + '&limit=5000') || [], evc = {};
++        evs.forEach(function (x) { var kk = str_(x.k).replace(/^(bom|bl|cd:bom[^:]*|sr):.*$/, '$1:*'); evc[kk] = (evc[kk] || 0) + 1; });
++        evTop = evs.length + '건 · ' + Object.keys(evc).sort(function (a, b) { return evc[b] - evc[a]; }).slice(0, 10).map(function (k) { return k + ' ' + evc[k]; }).join(' · ');
++      } catch (eEv) { evTop = '읽기 실패 ' + String(eEv.message).slice(0, 80); }
++      rows.push([now, '읽기 사본(f619 mb)', pv('rb.mbSnap'), '마지막 ' + pv('rb.mbSnapLast') + ' · 오류 ' + pv('rb.mbSnapErr'), '30분 바뀜 ' + evTop.slice(0, 400), '']);
+       rows.push([now, '잔량 마감 · 공지 직접(f618 md)', '잔량 ' + pv('rb.mdCrTest') + ' · 공지 ' + pv('rb.mdNoticeTest'), '', '', '']);
+       rows.push([now, '재고 · GWP 사본(f618 mc)', 'GWP ' + pv('rb.mcGwpPub'), '오류 ' + pv('rb.mcPubErr') + ' · GWP 꺼짐 ' + pv('rb.gwpDown'), '', '']);
+     } catch (eMig) { rows.push([now, '이관 f618~f620 상태', '읽기 실패 ' + String(eMig.message).slice(0, 120), '', '', '']); }
