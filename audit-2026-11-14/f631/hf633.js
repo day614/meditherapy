@@ -1,0 +1,26 @@
+const { chromium } = require('playwright'); const fs = require('fs');
+(async () => {
+  let html = fs.readFileSync(process.argv[2], 'utf8');
+  const lines = html.split('\n'); const end = lines.findIndex((l, i) => l === '})();' && lines[i + 1] === '</script>');
+  lines.splice(end, 0, '  window.__T = { ev: function (s) { return eval(s); } };'); html = lines.join('\n');
+  const stub = `<script>window.__BUILD='x';window.google={script:{run:(function mk(h){var o={withSuccessHandler:function(f){return mk(Object.assign({},h,{s:f}))},withFailureHandler:function(f){return mk(Object.assign({},h,{f:f}))},withUserObject:function(){return mk(h)}};return new Proxy(o,{get:function(t,k){if(k in t)return t[k];return function(){window.__calls=window.__calls||{};window.__calls[k]=(window.__calls[k]||0)+1;var hh=h;setTimeout(function(){if(hh.f)hh.f(new Error('mock'))},50)}}})})({}),host:{close:function(){}}}};</script>`;
+  html = html.replace(/<head[^>]*>/i, m => m + stub);
+  const b = await chromium.launch(); const p = await b.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.route('**/*', r => r.request().url().startsWith('http://app.local') ? r.fulfill({ contentType: 'text/html', body: html }) : r.abort());
+  await p.goto('http://app.local/', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(2500);
+  const res = await p.evaluate(async () => { var T0 = window.__T; T0.ev("gsr=function(){var h={};var o={withSuccessHandler:function(f){h.s=f;return o},withFailureHandler:function(f){h.f=f;return o},apiHfSet:function(){window.__hf=[].slice.call(arguments);h.s({all:HF,applied:{n:2,skipped:[]}})},apiHfAll:function(){}};return o}");
+    var T = window.__T, out = {};
+    T.ev('BV.code="M0136AA3"; BV.round=2; BV.semi=null; BV.newProduct=false; BV.fix=null; BV.adds=[]; BV.mods={}; BV.rows=[{row:10,code:"M0136AA3",type:"제품",vendor:"한국콜마",buy:"턴키+사급",unit:754,ship:"",start:"1차",end:"",_s:1,_e:99},{row:11,code:"MP0136TB5",type:"튜브+캡",vendor:"중국",buy:"사급",unit:1.4,ship:83,end:"",_s:1,_e:99},{row:12,code:"MP0136CA5",type:"단상자",vendor:"성진인쇄",buy:"턴키",unit:100,ship:"",end:"",_s:1,_e:99},{row:13,code:"MP0136OB2",type:"아웃박스",vendor:"두보산업",buy:"턴키",unit:833,ship:"",end:"",_s:1,_e:99}]; HF={"한국콜마":{vendor:"한국콜마",pct:3,mode:"turnkey"}}; HF_OPEN=false;');
+    var el = document.getElementById("bomv-hf"); T.ev("bvHfRender()"); out.chip = el.innerText;
+    T.ev('bvPendCount=function(){return 0}; bomSet=function(){window.__set=1}');
+    document.getElementById("bomv-hfapply").click(); await new Promise(r=>setTimeout(r,50));
+    out.call = window.__hf; out.msg = document.getElementById("bomv-msg").textContent;
+    T.ev('HF={"한국콜마":{vendor:"한국콜마",pct:3,mode:"maker"}}'); T.ev("bvHfRender()"); out.chipMaker = el.innerText;
+    T.ev('BV_ALL={"M0136AA3":BV.rows,"M0200AA1":[{code:"M0200AA1",type:"제품",vendor:"(주)한국콜마",start:"1차",end:"",unit:500,ship:""},{code:"MP0200CA1",type:"단상자",buy:"턴키",unit:50,ship:"",end:""}],"M0300AA1":[{code:"M0300AA1",type:"제품",vendor:"코스맥스",unit:1,ship:""}]}');
+    out.others = T.ev('JSON.stringify(bvHfOthers("한국콜마",{pct:3,mode:"turnkey"}))');
+    return out;
+  });
+  console.log(JSON.stringify(res, null, 1)); console.log('ERR', errs.length, errs.slice(0, 3));
+  await b.close();
+})();
