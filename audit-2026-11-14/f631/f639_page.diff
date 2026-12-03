@@ -1,0 +1,29 @@
+--- /tmp/c638.html	2026-12-03 05:52:37.950851459 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn631/PageHtml.html	2026-12-03 05:52:48.960320751 +0000
+@@ -14389,7 +14389,7 @@
+           }
+           var wasBusy = !!BUSY; busyOff();
+           if (!OPEN_LOGGED) { OPEN_LOGGED = true; perfLog("일일보고 열기(서버 기다림 · 기억 없음)", Date.now() - OPEN_T0, true); }
+-          if ((refresh === true || refresh === "over") && d && d.saved && !(LIST || []).some(function (x) { return x.date === dt; })) (LIST = LIST || []).push({ date: dt, savedAt: d.savedAt, savedBy: d.savedBy });      // 날짜 목록 '저장 전' 표시를 바로 고친다(목록 다시 받기는 뒤에서)
++          if (d && d.saved && !d.mergedTo && !(LIST || []).some(function (x) { return x.date === dt; })) { (LIST = LIST || []).push({ date: dt, savedAt: d.savedAt, savedBy: d.savedBy }); try { localStorage.setItem("rb.dlylist", JSON.stringify(LIST)); } catch (eLp) { /* 저장 공간 */ } }      // f639: 받은 보고서가 저장본이면 날짜 목록에도 바로(예전: 저장할 때만 — 다른 사람/다른 창이 저장했으면 지난 목록이라 '오늘(저장 전)' + '14:29 저장(보고 완료)'가 같이 보였다)      // 날짜 목록 '저장 전' 표시를 바로 고친다(목록 다시 받기는 뒤에서)
+           if (wasBusy && (refresh === true || refresh === "over")) toast(dt + " 보고서를 저장했습니다" + (d && d.savedAt ? " (" + String(d.savedAt).slice(11, 16) + ")" : ""));
+           D = d; R = d.rep || {}; R.issues = d.issues || []; DLY_HIDE = {}; (d.hidden || []).forEach(function (k) { DLY_HIDE[k] = 1; }); R.author = d.savedBy || (DATA && DATA.me ? String(DATA.me).split("@")[0] : "");
+           var keep = (ov.querySelector(".wkbox") || {}).scrollTop || 0; draw(); var bx = ov.querySelector(".wkbox"); if (bx) bx.scrollTop = keep;
+@@ -14430,7 +14430,7 @@
+         dlyKeepInputs(ov, function () { var kp = ov.querySelector(".wkbox").scrollTop; draw(); ov.querySelector(".wkbox").scrollTop = kp; });
+       }).withFailureHandler(function () { FBS.busy = 0; }).apiDailyFbSync(ids, wrs.map(function (x) { return x.wt; }), FBS.stamp || "");
+     }, 45000);
+-    var loadList = function () { gsr().withSuccessHandler(function (L) { LIST = L || []; try { localStorage.setItem("rb.dlylist", JSON.stringify(LIST)); } catch (eL1) { /* 넘어간다 */ } var sel = $("dly-hist"); if (sel) sel.outerHTML = histSel(); var bp = $("wk-prev"), bn = $("wk-next"); if (bp) bp.disabled = !dlyStep(-1); if (bn) bn.disabled = !dlyStep(1); }).withFailureHandler(function () { /* 넘어간다 */ }).apiDailyList(); };
++    var loadList = function () { gsr().withSuccessHandler(function (L) { LIST = L || []; if (D && D.saved && !D.mergedTo && !WKM && D.date && !LIST.some(function (x) { return x.date === D.date; })) LIST.push({ date: D.date, savedAt: D.savedAt, savedBy: D.savedBy });      /* f639: 받은 목록이 늦어(사본 · 캐시) 방금 연 저장본이 빠졌으면 넣는다 */ try { localStorage.setItem("rb.dlylist", JSON.stringify(LIST)); } catch (eL1) { /* 넘어간다 */ } var sel = $("dly-hist"); if (sel) sel.outerHTML = histSel(); var bp = $("wk-prev"), bn = $("wk-next"); if (bp) bp.disabled = !dlyStep(-1); if (bn) bn.disabled = !dlyStep(1); }).withFailureHandler(function () { /* 넘어간다 */ }).apiDailyList(); };
+     var WKM = "";                          // 주간 취합 중이면 그 주 월요일
+     var weekSel = function () {             // 주간 취합 — 최근 12주
+       var t = todayIso().split("-"), d0 = new Date(+t[0], +t[1] - 1, +t[2]); d0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7));
+@@ -14460,7 +14460,7 @@
+       if (ds.indexOf(date) < 0) ds.push(date);
+       var info = {}; (LIST || []).forEach(function (x) { info[x.date] = x; });
+       return '<select id="dly-hist" title="저장한 일일보고 — 고르면 그 보고서(저장 안 한 날은 다음 보고서에 합쳐져 있어 목록에 없음)">' +
+-        ds.sort().reverse().map(function (d) { var x = info[d]; return '<option value="' + esc(d) + '"' + (d === date ? " selected" : "") + ">" + esc(d + " (" + dlyWeekday(d) + ")" + (d === t ? (x ? " · 오늘" : " · 오늘(저장 전)") : d > t ? (x ? " · 다음 보고" : " · 다음 보고(작성 중)") : "") + (x && x.issues ? " · 이슈 " + x.issues : "")) + "</option>"; }).join("") + "</select>";
++        ds.sort().reverse().map(function (d) { var x = info[d] || (d === date && D && D.saved && !D.mergedTo ? D : null); return '<option value="' + esc(d) + '"' + (d === date ? " selected" : "") + ">" + esc(d + " (" + dlyWeekday(d) + ")" + (d === t ? (x ? " · 오늘" : " · 오늘(저장 전)") : d > t ? (x ? " · 다음 보고" : " · 다음 보고(작성 중)") : "") + (x && x.issues ? " · 이슈 " + x.issues : "")) + "</option>"; }).join("") + "</select>";
+     };
+     var draw = function () {
+       var d = R, today = todayIso(), ro = DATA && DATA.canEdit === false, box0;
