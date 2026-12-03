@@ -1,0 +1,148 @@
+--- /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn630/PageHtml.html	2026-12-02 09:07:29.074052811 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn631/PageHtml.html	2026-12-03 01:04:27.878185911 +0000
+@@ -1500,6 +1500,7 @@
+   .bomt .slrow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; font-size: 11.5px; color: var(--ink-2); }
+   .bomt .slrow.on { color: #1f7a44; }
+   .bomt .slrow select { font-size: 11.5px; padding: 0 2px; }
++  .bomt .slrow .slopenbtn { padding: 1px 6px; font-size: 11px; white-space: nowrap; }
+   .bomvsemi { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; }
+   .bomt tr.fixing td { background: var(--surface); }
+   .bomt tr.fixing td.ed { box-shadow: inset 0 0 0 1px var(--line-strong); }
+@@ -13379,6 +13380,14 @@
+         "건 상세 1단계 [BOM 보기] → 코드가 있으면 [이 품목코드로 1차 BOM 새로 만들기], 없으면 [신제품 BOM 등록].",
+         "[다음: 표에서 확인] → [저장]하면 코드가 만들어지고 그 코드가 발주 건에도 들어갑니다."
+       ] },
++      { t: "미품(반제품)으로 묶기 — BOM 에 반제품 줄이 없을 때", kw: "미품 반제품 묶기 구성 고르기 엮기 mx hx 내용물 튜브 충전", steps: [
++        "완제품이 '미품(내용물을 채운 용기 · 튜브 — 예: HX0085AA1)'을 사서 단상자 · 아웃박스를 붙이는 구조면, BOM 에 반제품(미품) 줄이 있고 그 아래에 미품 구성 자재가 묶입니다.",
++        "같은 번호 미품코드(예: M0136AA3 → MX0136AA3)가 품목 DB 에 있는데 BOM 에 반제품 줄이 없으면, BOM 위쪽에 '미품코드 … 가 있는데 미품으로 묶이지 않았습니다 [미품으로 묶기]'가 뜹니다.",
++        "① [미품으로 묶기] → [수정] 표 맨 아래 추가 줄에 반제품 · 미품코드 · 제조사 · 턴키가 채워집니다. 업체 · 단가를 확인하고 [추가] → 사유 → [저장].",
++        "② 저장되면 그 미품 줄의 구성 고르기 창이 바로 뜹니다. 미품에 들어가는 자재(튜브 · 용기 · 캡 등 — 단상자 · 아웃박스는 보통 밖)를 체크 → [구성에 반영] → 사유 → [저장].",
++        "③ 미품 줄 품목명 아래 [반제품 BOM 으로 연결 — N차부터]를 누르면 묶은 구성으로 반제품 BOM 을 만들고, 그 차수부터 따라갑니다(아래 '반제품 BOM 연결').",
++        "미품코드가 품목 DB 에 없으면: [수정] → [+ 자재 추가] → 구분 '반제품'으로 새 코드를 만들어 같은 순서로 하면 됩니다."
++      ] },
+       { t: "반제품 BOM 연결", kw: "반제품 세트 키트 연결 차수 턴키 따라감 묶임 코드 바뀜", steps: [
+         "반제품 구성은 완제품 BOM에서 봅니다 — 완제품 BOM의 반제품 줄 품목명 아래에서 보기 · 고치기 합니다.",
+         "아직 연결 안 된 반제품은 '구성 n줄 이 BOM 에 묶임'으로 나옵니다. [반제품 BOM 으로 연결 — N차부터]를 누르면 지금 보는 완제품 차수부터 반제품 BOM을 따라가고, 그 전 차수는 그대로 둡니다.",
+@@ -21837,11 +21846,16 @@
+     var slp = !!BV_SLPEND[String(BV.code || "").toUpperCase() + "|" + sc];      // 2026-11-25: 연결을 기록하는 중이면 [연결] · [모두 연결]을 다시 띄우지 않는다(두 번 눌려 '그사이 바뀌었습니다' 오류)
+     return { sc: sc, own: own, mats: mats, newHere: newHere, linked: lk || slp, pend: slp, canL: !(DATA && DATA.canEdit === false) && !lk && !slp && (mats.length > 0 || own) };      // f181: 이 차수에 새로 넣은 구성 줄도(연결할 때 반제품 BOM 으로 옮기고 이 BOM 에선 지움)
+   }
++  function bvSemiBtnTidy(v, b) {
++    if (!b) return b;
++    if (v.type === "반제품" && / \(0\)<\/button>$/.test(b)) { try { if (bvSemiState(v).linked) return ""; } catch (e) {} return b.replace(/ \(0\)<\/button>$/, "</button>"); }
++    return b.replace(/ \(0\)<\/button>$/, "</button>");
++  }
+   function bvSemiRowExtra(v, td, ed, inFix) {
+     // 2026-11-10 담당자(반제품 BOM 고르는 게 없어졌다): 발주에서 연 BOM 은 정정 표로 열려 이 칸이 안 나왔다 — 정정 표에서도(inFix) 연결된 반제품의 차수 고르기 · [반제품 BOM 보기]는 보인다
+     if (v.type !== "반제품" || BV.semi || (BV.fix && !inFix) || ed || !/^[A-Z]X\d{4}[A-Z]{2}\d+$/.test(String(v.code || "").toUpperCase()) || String(v.code || "").toUpperCase() === BV.code) return td;
+     var st = bvSemiState(v), sc = st.sc, C = BV.compBom || {}, r = BV.round, h = "";
+-    var open = '<button type="button" class="btn btn-sm" data-slopen="' + esc(bvSemiAlias(sc) || sc) + '">반제품 BOM ' + (st.own ? "보기 · 고치기" : "만들기 · 보기") + "</button>";
++    var open = '<button type="button" class="btn-quiet btn-sm slopenbtn" data-slopen="' + esc(bvSemiAlias(sc) || sc) + '" title="반제품 BOM ' + (st.own ? "보기 · 고치기" : "만들기 · 보기") + '">반제품 BOM ' + (st.own ? "열기" : "만들기") + " ↗</button>";
+     if (st.linked) {
+       var pin = bvSemiPinAt(sc, r), L0 = bvCompLive(C, sc), mx = L0 ? L0.max : 0, u = bvCompUnitCost(C, sc, null, pin), op = "";
+       var sgs = bvCompSegs(C, sc), segOf = function (n) { var hit = null; sgs.forEach(function (g) { if (g.p <= n && (!hit || g.p > hit.p)) hit = g; }); return hit; };
+@@ -21849,9 +21863,9 @@
+       if (pin && !segOf(pin)) op += '<option value="' + pin + '" selected>' + pin + "차(구성 없음)</option>";
+       mx = sgs.length > 1 || (pin && !segOf(pin)) ? 2 : 1;      // 고를 구간이 둘 이상일 때만 고르기 칸
+       h = '<span class="slrow on">' + (bvSemiAlias(sc) ? "반제품 BOM <b>" + esc(bvSemiAlias(sc)) + "</b>(코드 바뀜) " : "반제품 BOM ") + (mx > 1 && !(DATA && DATA.canEdit === false) ? '<select data-slpin="' + esc(sc) + '"><option value="0"' + (!pin ? " selected" : "") + ">최신(" + (sgs[0] ? sgs[0].t : "") + ")</option>" + op + "</select>" :
+-          '<select disabled title="반제품 BOM 차수가 하나뿐입니다 — 다른 차수를 쓰려면 [반제품 BOM 보기 · 고치기]에서 차수를 추가하세요"><option>' + (sgs[0] ? sgs[0].t : "1차") + "</option></select>") +
+-        (u != null ? " · " + bvFmt(Math.round(u)) + "원" : "") + " 따라감 " + open +
+-        (mx <= 1 && !(DATA && DATA.canEdit === false) ? '<div class="nghelp" title="바뀐 구성을 쓰려면 [반제품 BOM 보기 · 고치기]에서 차수를 추가하면 여기서 고를 수 있습니다">차수 1개 — 차수를 추가하면 고를 수 있음</div>' : "") + "</span>";
++          // f631(2026-12-03 담당자 'UI 검토'): 차수가 하나면 꺼진 고르기 칸 + 긴 안내 대신 — 고르기 칸에 '+ 차수 추가…'(누르면 반제품 BOM 을 연다)
++          (!(DATA && DATA.canEdit === false) ? '<select data-slone="' + esc(bvSemiAlias(sc) || sc) + '" title="반제품 BOM 차수가 하나뿐입니다 — 바뀐 구성을 쓰려면 반제품 BOM 에서 차수를 추가하면 여기서 고를 수 있습니다"><option value="">' + (sgs[0] ? sgs[0].t : "1차") + '</option><option value="open">+ 차수 추가…</option></select>' : "<b>" + (sgs[0] ? sgs[0].t : "1차") + "</b>")) +
++        " 따라감" + (u != null ? " · " + bvFmt(Math.round(u)) + "원" : "") + " " + open + "</span>";
+     } else if (st.mats.length || st.own) {
+       // f223: 연결 전에도 반제품 BOM 차수를 고른다(2026-11-05 담당자 — 연결한 뒤에야 차수 고르기가 나왔다) · 반제품 BOM 이 없으면 새로 만든다고
+       var sgp = st.own ? bvCompSegs(C, sc) : [], opp = "";
+@@ -21869,11 +21883,55 @@
+     }
+     return td.replace(/<\/td>$/, h + "</td>");
+   }
++  var SEMIWIZ = null;      // f632: [미품으로 묶기] 진행 중 { pc, sc }
++  /** f632: 이 완제품과 같은 번호의 미품(반제품) 코드 — M0136AA3 → MX0136AA3(없으면 같은 글자 가장 높은 버전 → 아무 버전) */
++  function bvSemiCand() {
++    var pc = String(BV.code || "").toUpperCase(), m = /^([A-Z])(\d{4})([A-Z]{2})(\d+)$/.exec(pc);
++    if (!m || typeof ITEMDB === "undefined" || !ITEMDB || !ITEMDB.length) return "";
++    var stem = m[1] + "X" + m[2], seen = {}, L = [];
++    ITEMDB.forEach(function (x) { var c = String(x.code || "").toUpperCase(); if (!seen[c] && c.indexOf(stem) === 0 && /^[A-Z]X\d{4}[A-Z]{2}\d+$/.test(c)) { seen[c] = 1; L.push(c); } });
++    if (!L.length) return "";
++    if (seen[stem + m[3] + m[4]]) return stem + m[3] + m[4];
++    var same = L.filter(function (c) { return c.slice(6, 8) === m[3]; }), P = same.length ? same : L;
++    P.sort(function (a, b) { return (Number(b.slice(8)) || 0) - (Number(a.slice(8)) || 0) || (a < b ? -1 : 1); });
++    return P[0];
++  }
++  /** f632: [미품으로 묶기] ① — [수정] 표로 열고 추가 줄에 반제품 · 그 미품코드 · 제조사(제품 줄 업체) · 턴키를 채운다 */
++  function bvSemiAddGo(sc) {
++    if (!BV.fix) { bomFixOpen(); try { bvModeBar("fix"); } catch (eMb) { /* 넘어간다 */ } }
++    if (!BV.fix) return;
++    SEMIWIZ = { pc: String(BV.code || "").toUpperCase(), sc: sc };
++    BV.edit = { field: "add", row: 0 }; bvShowKeep();
++    setTimeout(function () {
++      var ts = $("bomf-type"); if (!ts) { $("bomv-msg").textContent = "[+ 자재 추가]를 누르고 구분 '반제품' · 코드 찾기에 " + sc + " 를 넣어 주세요."; return; }
++      if (![].some.call(ts.options, function (o) { return o.value === "반제품"; })) { var op = document.createElement("option"); op.value = op.textContent = "반제품"; ts.insertBefore(op, ts.options[1] || null); }
++      ts.value = "반제품"; try { bvAddPredict(); } catch (eP) { /* 넘어간다 */ }
++      try { bvPickSet(sc); } catch (eS) { var pk = $("bomf-pick"); if (pk) pk.value = sc; }
++      var pr = (BV.rows || []).filter(function (v) { return String(v.code || "").toUpperCase() === BV.code; })[0];
++      var vd = $("bomf-vendor"); if (vd && !vd.value.trim() && pr && pr.vendor) vd.value = pr.vendor;
++      var by = $("bomf-buy"); if (by) by.value = "턴키";
++      var tr = ts.closest("tr"); if (tr && tr.scrollIntoView) tr.scrollIntoView({ block: "center" });
++      $("bomv-msg").textContent = "① 미품 " + sc + " 줄을 넣습니다 — 업체 · 단가를 확인하고 [추가] → 사유 · [저장]. 저장되면 ② 미품에 들어갈 자재 고르는 창이 바로 뜹니다.";
++    }, 0);
++  }
+   function bvSemiLinkBar() {
+     var el = $("bomv-slink"); if (!el) return;
+     if (BV.semi || BV.newProduct || !BV.rows.length) { el.hidden = true; el.innerHTML = ""; return; }      // 2026-11-10: 정정 표에서도(발주에서 연 BOM)
+     var r = BV.round, heads = BV.rows.filter(function (v) { return v._s <= r && r <= v._e && String(v.end || "") !== "단종" && v.type === "반제품" && /^[A-Z]X\d{4}[A-Z]{2}\d+$/.test(String(v.code || "").toUpperCase()) && String(v.code || "").toUpperCase() !== BV.code; });
+-    if (!heads.length) { el.hidden = true; el.innerHTML = ""; return; }
++    if (!heads.length) {
++      // f632(담당자: 블러크림은 미품코드가 있는데 왜 미품으로 엮을 길이 없나): 반제품 줄이 없는 BOM — 같은 번호 미품코드가 품목 DB 에 있으면 [미품으로 묶기]
++      var cand = !(DATA && DATA.canEdit === false) && !(BV.fix && BV.fix.plan) ? bvSemiCand() : "";
++      if (!cand) { el.hidden = true; el.innerHTML = ""; return; }
++      el.innerHTML = '<div class="sl">미품코드 <b>' + esc(cand) + '</b>(품목 DB)가 있는데 이 BOM 에 반제품(미품) 줄이 없어 미품으로 묶이지 않았습니다. <button type="button" class="btn btn-sm btn-solid" data-semiadd="' + esc(cand) + '">미품으로 묶기</button> <span class="nghelp">① 미품 줄 넣기 · 저장 → ② 미품에 들어갈 자재 고르기 · 저장 → ③ 반제품 BOM 으로 연결</span></div>';
++      el.hidden = false; return;
++    }
++    if (SEMIWIZ && SEMIWIZ.pc === String(BV.code || "").toUpperCase() && !(BV.fix && BV.fix.plan)) {      // f632: ① 저장 뒤 — 미품 줄이 생겼으면 ② 구성 고르기 창을 바로
++      var wz = heads.filter(function (v) { return String(v.code || "").toUpperCase() === SEMIWIZ.sc; })[0];
++      if (wz) {
++        SEMIWIZ = null; var wst = bvSemiState(wz);
++        if (!wst.mats.length && !wst.linked && !wst.own) setTimeout(function () { var g = document.querySelector('[data-semipickgo="' + wz.row + '"], #bomv-rows [data-semipick="' + wz.row + '"]'); if (g) { g.click(); $("bomv-msg").textContent = "② " + wz.code + " 미품에 들어갈 자재(튜브 · 용기 · 내용물 등)를 고르고 [구성에 반영] → 사유 · [저장]. 그다음 ③ 반제품 줄의 [반제품 BOM 으로 연결]."; } }, 0);
++      }
++    }
+     var S = heads.map(bvSemiState), nL = S.filter(function (x) { return x.linked; }).length, todo = S.filter(function (x) { return x.canL; });
+     el.innerHTML = '<div class="sl' + (nL === S.length ? " on" : "") + '">반제품 ' + S.length + "개 — 반제품 BOM 따라감 " + nL + (S.length - nL ? " · 이 BOM 에 구성이 묶여 있음 " + (S.length - nL) : "") + " <span class=\"nghelp\">(반제품 줄 품목명 아래에서 보기 · 고치기)</span>" +
+       (todo.length > 1 ? ' <button type="button" class="btn btn-sm btn-solid" data-slinkall="1">' + todo.length + "개 모두 연결 — " + r + "차부터</button>" : "") + "</div>";
+@@ -22708,6 +22766,7 @@
+     var isSub = (v.type === "제품" || v.type === "세트") && String(v.code || "").toUpperCase() !== BV.code;      // 세트 안 다른 제품
+     var semiBtn = (v.type === "반제품" || isSub) && !(BV.fix && BV.fix.plan)
+       ? '<button type="button" class="btn btn-sm semipickbtn' + (BV.fix && BV.fix.pick === v.row ? " on" : "") + '" data-semipick="' + v.row + '" title="이 반제품의 구성 자재를 고릅니다(숫자 = 이 차수 자재 수 · 같은 자재 여러 줄은 하나로)">구성 고르기 (' + bvSpGroups(bvFixRows()).filter(function (g) { return g.rows.some(function (q) { return bvInGrp(q, v.code); }); }).length + ")</button>" : "";
++    semiBtn = bvSemiBtnTidy(v, semiBtn);      // f631: 반제품 BOM 을 따라가는 줄은 구성을 반제품 BOM 에서 고치므로 '구성 고르기 (0)' 을 빼고, 0 이면 숫자 없이
+     var semiTag = v._grp ? '<span class="semick">└ ' + esc(bvGrpLabel(v)) + "</span>" : "";
+     // 공용여부 체크 — 바꾸면 저장 때 이 자재코드를 쓰는 모든 품목 줄이 같이(공용 확인 창과 같은 방식)
+     if (v.type !== "제품" && v.type !== "세트" && v.type !== "반제품" && String(v.code || "").toUpperCase() !== BV.code && !/^X$/i.test(String(v.code || "")))
+@@ -25632,6 +25691,7 @@
+     if (!$("bomv-rev").hidden && t.closest("#bomv") && !t.closest("#bomv-rev")) { REV.top = $("bomv-rev").scrollTop; bomRevMode(false); return; }   // 검사 창 바깥 = 닫기
+     if (t.closest("#bomv-revbtn")) { bomRevOpen(); return; }
+     if ((x = t.closest("[data-fxfind]")) && BV.fix) { fxFindOpen(Number(x.dataset.fxfind), x); return; }
++    if ((x = t.closest("[data-semiadd]"))) { bvSemiAddGo(x.dataset.semiadd); return; }      // f632
+     if ((x = t.closest("[data-semipickgo]"))) {      // f521: 보기 표에서 바로 — [수정] 표로 열고 그 반제품 [구성 고르기]
+       var rowGo = x.dataset.semipickgo;
+       if (!BV.fix) { bomFixOpen(); try { bvModeBar("fix"); } catch (eMb) { /* 넘어간다 */ } }
+@@ -26022,6 +26082,7 @@
+       var fxT = e.target.parentNode.querySelector(".bvfx");
+       if (fxT) fxT.textContent = e.target.value === "원화" ? "" : "×" + bvFmt(bvCurFx(e.target.value));
+     }
++    if (e.target && e.target.dataset && e.target.dataset.slone) { var so = e.target; if (so.value === "open") { so.value = ""; bomLoad(so.dataset.slone); } return; }      // f631
+     if (e.target && e.target.dataset && e.target.dataset.slpin) { bvSemiPinGo(e.target.dataset.slpin, e.target.value, e.target); return; }
+     if (e.target && e.target.id === "bomv-semip") { BV._semiManual = 1; bvSemiPick(e.target.value); }
+     // 이 차수 변경 표: 칸을 바꾸면 그 줄 변경으로 — 다음 칸으로 커서가 옮겨 간 뒤 다시 그린다(입력 흐름이 끊기지 않게)
+--- /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn630/Code.js	2026-12-02 09:07:18.596794042 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn631/Code.js	2026-12-03 01:03:58.763486878 +0000
+@@ -2027,7 +2027,7 @@
+ }
+ /** p = 진행 기록(체크 · 날짜) · l = 지급 줄 · r = 발주 DB(시트) — 화면은 바뀐 것만 다시 읽는다 */
+ /** 화면 코드 판 번호. 화면(브라우저 쪽) 코드를 바꿔 배포할 때마다 올린다 — 열어 둔 옛 화면에 새로고침 안내가 뜬다. */
+-var RB_BUILD = '2026-12-02f630';      // 2026-11-23 점검 수정 반영
++var RB_BUILD = '2026-12-03f632';      // 2026-11-23 점검 수정 반영
+ /** f189: Supabase 사본(지급 · 샘플 · 마감 · 이슈 등)은 사본 칸 모양이 바뀐 판 뒤에 만든 것이면 믿는다 — 예전엔 배포마다(판이 바뀌면) 사본을 버려
+  *  누가 화면을 다시 열고 1분 작업이 전체 맞추기를 할 때까지 저장이 느린 예전 길로 갔다(하루 배포가 잦아 5~9초 저장이 이어짐). 시트가 앞섰는지는 dirty · 지문이 따로 본다. */
+ var RB_MIRROR_MIN_N = 150;
