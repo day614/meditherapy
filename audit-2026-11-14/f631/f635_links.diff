@@ -1,0 +1,81 @@
+--- /tmp/c634.html	2026-12-03 01:48:25.358707589 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn631/PageHtml.html	2026-12-03 01:48:32.110875662 +0000
+@@ -21080,11 +21080,41 @@
+       return SB_ISS;
+     });
+   }
++  /** f635: 품목 링크 탭은 한 번 받아 1분 동안 같이 쓴다(BOM 을 열 때마다 탭 전체를 다시 받지 않게) · 링크를 걸거나 지우면 버린다 */
++  var SB_LKROWS = null;
++  function sbLinkRows() {
++    if (SB_LKROWS && Date.now() - SB_LKROWS.at < 60000) return SB_LKROWS.p;
++    var o = { at: Date.now() }; o.p = sbTabRows("_실행판_품목링크").catch(function (e) { if (SB_LKROWS === o) SB_LKROWS = null; throw e; });
++    SB_LKROWS = o; return o.p;
++  }
++  /** f635: BOM 품목 링크(포장물 사양서 등)를 이 브라우저에 기억 — BOM 을 열면 바로 단추가 보이게(예전엔 서버 BOM 응답 5초를 기다렸다) */
++  var BV_LKMK = "rb.bvLinks", BV_LKM = (function () { try { return JSON.parse(localStorage.getItem("rb.bvLinks") || "{}") || {}; } catch (e) { return {}; } })();
++  function bvLinkMemGet(code) { var x = BV_LKM[String(code || "").toUpperCase()]; return x && Array.isArray(x.L) && Date.now() - (x.t || 0) < 30 * 864e5 ? x.L : null; }
++  function bvLinkMemPut(code, L) {
++    if (!code || !Array.isArray(L)) return;
++    var k = String(code).toUpperCase(), old = BV_LKM[k];
++    if (old && JSON.stringify(old.L) === JSON.stringify(L)) { old.t = Date.now(); return; }
++    BV_LKM[k] = { L: L, t: Date.now() };
++    var ks = Object.keys(BV_LKM); if (ks.length > 400) ks.sort(function (a, b) { return (BV_LKM[a].t || 0) - (BV_LKM[b].t || 0); }).slice(0, ks.length - 400).forEach(function (q) { delete BV_LKM[q]; });
++    try { localStorage.setItem(BV_LKMK, JSON.stringify(BV_LKM)); } catch (e) { /* 기억 없이 */ }
++  }
++  /** f635: 연 BOM 의 링크를 Supabase 에서 바로(0.3초 안팎) — 받은 값이 지금 보이는 것과 다르면 다시 그린다 */
++  var BV_LKAT = {};
++  function bvLinksFresh(code) {
++    if (!code || typeof sbTabOk !== "function" || !sbTabOk("lk")) return;
++    var k = String(code).toUpperCase(); if (BV_LKAT[k] && Date.now() - BV_LKAT[k] < 20000) return; BV_LKAT[k] = Date.now();
++    sbLinksOf(code).then(function (L) {
++      BV_LINKC[code] = L; bvLinkMemPut(code, L);
++      if (BV.code !== code) return;
++      if (BV.linksCode === code && JSON.stringify(BV.links || []) === JSON.stringify(L)) return;
++      BV.links = L; BV.linksCode = code; bvLinksRender();
++    }).catch(function () { delete BV_LKAT[k]; });
++  }
+   /** 품목 링크(서버 bomLinksOf_ 와 같은 규칙 — 이 코드 것, 없으면 같은 줄기 다른 버전) */
+   function sbLinksOf(code) {
+     var key = function (c) { return String(c == null ? "" : c).toUpperCase().replace(/\s/g, ""); };      // f497: 서버 itemCodeKey_ 와 같게(가운데 띄어쓰기도 뺀다)
+     code = key(code);
+-    return sbTabRows("_실행판_품목링크").then(function (R) {
++    return sbLinkRows().then(function (R) {
+       var stem = /^[A-Z][XP]?\d{4}[A-Z]{2}\d+$/.test(code) ? code.replace(/\d+$/, "") : "", mine = [], others = [];
+       R.forEach(function (r) {
+         var c = key(r[0]), url = String(r[2] == null ? "" : r[2]).trim();
+@@ -21286,7 +21316,7 @@
+     if (Array.isArray(d.made) && d.made.length) bvPendReg(d.made);      // 방금 받은 새 코드(품목 DB 등록은 1분 작업)
+     if (Array.isArray(d.pendReg) && d.pendReg.length) bvPendReg(d.pendReg);      // 신제품 제품 코드도(2026-11-10)
+     if (d.semiPin) BV_PINS[String(d.code).toUpperCase()] = d.semiPin;
+-    if (!d._sb && Array.isArray(d.links)) BV_LINKC[d.code] = d.links;
++    if (!d._sb && Array.isArray(d.links)) { BV_LINKC[d.code] = d.links; bvLinkMemPut(d.code, d.links); }
+     if (d.timing) { d = Object.assign({}, d); delete d.timing; }
+     if (!d._snap) bvSnapPut(d);
+     if (!BV_GETC[d.code]) { BV_GETQ.push(d.code); if (BV_GETQ.length > 30) delete BV_GETC[BV_GETQ.shift()]; }
+@@ -21470,6 +21500,8 @@
+     var semi = null;
+     if (d.semi && d.semi.parent) { semi = { asked: d.semi.asked, mat: d.semi.mat, parents: d.semi.parents || [] }; d = d.semi.parent; }
+     BV.code = d.code; BV.name = d.name || d.code; BV.rows = bvFamSort(d.rows || []); BV.log = d.log || []; BV.links = d.links || []; BV.linksCode = d.code; BV.prev = d.prev || null; BV.nvTarget = null; BV.compMats = d.compMats || {}; BV.compBom = d.compBom || {}; BV.semiAlias = d.semiAlias || {}; BV.semiPin = d.semiPin || BV_PINS[String(d.code || "").toUpperCase()] || {}; if (d.semiPin) BV_PINS[String(d.code || "").toUpperCase()] = d.semiPin;      // f196: 받아 둔 사본(연결 기록 없음)으로 열어도 기억해 둔 연결로
++    if (!BV.links.length) { var lkM = BV_LINKC[d.code] || bvLinkMemGet(d.code); if (lkM && lkM.length) BV.links = lkM.slice(); }      // f635: 받은 값에 링크가 없으면(미리 받은 줄 · Supabase) 기억해 둔 것 먼저
++    bvLinksFresh(d.code);
+     BV.bomMax = BV.rows.length ? bvPlan(BV.rows) : 0;
+     bvGroups();
+     if (BOMC && BV.rows.length) BOMC[BV.code] = 1;          // 방금 BOM을 만든 품목은 목록의 'BOM 없음'을 바로 뗀다
+@@ -25712,7 +25744,7 @@
+       var mineL = (BV.linksCode === bc ? (BV.links || []) : []).filter(function (x) { return !x.other; }), uT = String(u).trim(), lT = String(lb || "").trim() || "포장물 사양서";
+       if (mineL.some(function (x) { return String(x.url || "").trim() === uT; })) { toast("이미 걸어 둔 링크입니다 — 다시 넣지 않았습니다"); return; }
+       if (mineL.some(function (x) { return String(x.label || "").trim() === lT; }) && !confirm("[" + bc + "] 에 '" + lT + "' 링크가 이미 있습니다. 하나 더 넣을까요?\n(바꾸려면 [그만] 뒤 옛 링크 옆 × 로 지우고 넣으세요)")) return;
+-      linkRun().withSuccessHandler(function (r) { if (BV.code === bc) { BV.links = r.links || []; BV.linksCode = bc; bvLinksRender(); } if (typeof BV_LINKC !== "undefined") BV_LINKC[bc] = r.links || []; try { delete ILINKS[bc]; } catch (eIl) { /* 넘어간다 */ } toast("링크를 걸었습니다"); })
++      linkRun().withSuccessHandler(function (r) { if (BV.code === bc) { BV.links = r.links || []; BV.linksCode = bc; bvLinksRender(); } if (typeof BV_LINKC !== "undefined") BV_LINKC[bc] = r.links || []; SB_LKROWS = null; delete BV_LKAT[String(bc).toUpperCase()]; bvLinkMemPut(bc, r.links || []); try { delete ILINKS[bc]; } catch (eIl) { /* 넘어간다 */ } toast("링크를 걸었습니다"); })
+         .withFailureHandler(function (err) { toast("링크 저장 실패: " + err.message); })
+         .apiBomLinkAdd(bc, String(lb || "").trim() || "포장물 사양서", String(u).trim());
+       return;
+@@ -25721,7 +25753,7 @@
+     if (bld) {
+       var bc2 = BV.code;
+       if (!confirm("이 링크를 지울까요?")) return;
+-      linkRun().withSuccessHandler(function (r) { try { delete ILINKS[bc2]; } catch (eIl) { /* 넘어간다 */ }  if (BV.code === bc2) { BV.links = r.links || []; BV.linksCode = bc2; bvLinksRender(); } if (typeof BV_LINKC !== "undefined") BV_LINKC[bc2] = r.links || []; toast("링크를 지웠습니다"); })
++      linkRun().withSuccessHandler(function (r) { try { delete ILINKS[bc2]; } catch (eIl) { /* 넘어간다 */ }  if (BV.code === bc2) { BV.links = r.links || []; BV.linksCode = bc2; bvLinksRender(); } if (typeof BV_LINKC !== "undefined") BV_LINKC[bc2] = r.links || []; SB_LKROWS = null; delete BV_LKAT[String(bc2).toUpperCase()]; bvLinkMemPut(bc2, r.links || []); toast("링크를 지웠습니다"); })
+         .withFailureHandler(function (err) { toast("지우지 못했습니다: " + err.message); })
+         .apiBomLinkDel(bc2, bld.dataset.blinkdel);
+       return;
