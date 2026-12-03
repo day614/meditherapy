@@ -1,0 +1,44 @@
+--- /tmp/c633.html	2026-12-03 01:27:23.623446258 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn631/PageHtml.html	2026-12-03 01:27:23.694609223 +0000
+@@ -20203,7 +20203,11 @@
+       if (!x || String(x.end || "").trim()) return false;
+       var t = String(x.type || "").trim(), c = String(x.code || "").toUpperCase().replace(/\s/g, "");
+       var want = m === "maker" ? (c === P && (t === "제품" || t === "")) : !(c === P || /^(제품|세트|반제품)$/.test(t)) && (m === "all" || String(x.buy || "").indexOf("턴키") > -1);
+-      return want && (x.ship === "" || x.ship == null || bvNum(x.ship) === 0) && !(x.unit === "" || x.unit == null);
++      if (!want || x.unit === "" || x.unit == null) return false;
++      if (x.ship === "" || x.ship == null || bvNum(x.ship) === 0) return true;
++      // f634: 예전 핸들링피(올림 없음 — 소수점 남음)도 다시 넣을 줄로(값이 단가 × 환율 × % 와 같고 정수가 아닐 때만 — 손으로 넣은 값은 아님)
++      var est = bvNum(x.unit) * (bvNum(x.fx) || 1) * Number(cfg.pct) / 100, sh = bvNum(x.ship);
++      return Math.abs(sh - est) < 0.01 && Math.abs(sh - Math.round(sh)) > 0.000001;
+     });
+   }
+   /** 같은 제조사(제품 줄 업체) 다른 BOM 중 핸들링피가 빠진 줄이 있는 품목 — BV_ALL(전체 BOM)에서 */
+@@ -20243,7 +20247,7 @@
+       el.title = "핸들링피(이 제조사 제품 BOM 배송비/기타 칸에 자동) — 눌러서 고칩니다";
+       var miss = c && Number(c.pct) > 0 && !(DATA && DATA.canEdit === false) ? bvHfMissRows(bvActive(BV.round), BV.code, c) : [];
+       el.innerHTML = "<button type='button' class='btn-quiet btn-sm' id='bomv-hfopen'>핸들링피 " + esc(mk) + " · " + (c && Number(c.pct) ? esc(c.pct) + "% (" + esc(ml0) + ")" : "없음") + " ✎</button>" +
+-        (miss.length ? " <span class='bvhfmiss' title='" + esc(miss.map(function (x) { return x.type + " " + x.code; }).join(", ")) + "'>⚠ 이 BOM " + miss.length + "줄에 아직 안 들어감</span> <button type='button' class='btn btn-sm btn-solid' id='bomv-hfapply'>원가에 넣기</button>" : "");
++        (miss.length ? " <span class='bvhfmiss' title='" + esc(miss.map(function (x) { return x.type + " " + x.code; }).join(", ")) + "'>⚠ 이 BOM " + miss.length + "줄에 아직 안 들어감(또는 올림 전 값)</span> <button type='button' class='btn btn-sm btn-solid' id='bomv-hfapply'>원가에 넣기</button>" : "");
+       return;
+     }
+     el.title = "이 제조사 제품 BOM 에 자동으로 붙는 핸들링피(배송비/기타 칸 = 단가 × 환율 × %) — 턴키 자재만 / 모든 자재 / 제조사 단가에만(제품 줄). 한 번 정하면 이 제조사 신제품 · 자재 추가 때 알아서 들어갑니다";
+@@ -25809,7 +25813,7 @@
+       var hb = t.closest("button"); if (hb.disabled) return;
+       if (bvPendCount() || BV.fix) { alert("저장하지 않은 BOM 변경이 있습니다 — 먼저 [저장]하거나 취소해 주세요."); return; }
+       var hmk = bvMaker(), hc = HF && HF[bvHfKey(hmk)], hcode = BV.code; if (!hc) return;
+-      hb.disabled = true;
++      hb.disabled = true; hb.textContent = "넣는 중…"; $("bomv-msg").textContent = "핸들링피 " + hc.pct + "% 넣는 중…(원 단위 올림)";
+       gsr().withSuccessHandler(function (r) {
+         if (r && r.all) HF = r.all;
+         if (r && r.bom && BV.code === hcode) bomSet(r.bom); else { delete BV_GETC[hcode]; if (BV.code === hcode) bomLoad(hcode); }
+--- /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn630/BomExtra.js	2026-12-02 09:07:18.385365526 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn631/BomExtra.js	2026-12-03 01:27:23.644840313 +0000
+@@ -196,7 +196,7 @@
+     var cell = sh.getRange(r, C.ship + 1), f = cell.getFormula(), v = x[C.ship];
+     if (!f && str_(v) !== '' && num_(v) !== 0) { skipped.push(r); return; }        // 손으로 넣은 배송비 등 — 그대로
+     if (f && !hfFormulaLike_(f, uL, r)) { skipped.push(r); return; }
+-    var want = '=' + uL + r + (fL ? '*' + fL + r : '') + '*' + pct + '%';
++    var want = '=ROUNDUP(' + uL + r + (fL ? '*' + fL + r : '') + '*' + pct + '%,0)';      // f634(담당자): % 라 소수점이 생김 — 원 단위 올림
+     if (f === want) return;
+     cell.setFormula(want);
+     SpreadsheetApp.flush();
