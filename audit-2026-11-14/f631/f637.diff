@@ -1,0 +1,60 @@
+--- /tmp/c636.html	2026-12-03 05:23:42.992440191 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn631/PageHtml.html	2026-12-03 05:23:43.065728168 +0000
+@@ -5693,7 +5693,7 @@
+    * 오늘 ~ 연말 날짜마다 맞댄다. 다르면 목록 입고예정 글자를 빨갛게(마우스를 올리면 어디가 다른지) · [재고시트 상이] 버튼으로 거른다. */
+   var stkOnly = false, STK = { plan: null, diff: {} };
+   function stkLoad(force) {
+-    if (mode !== "po") return;
++    if (STK_OFF || mode !== "po") return;
+     if (mcStkTry()) return;      // f614(mc): Supabase 사본(10분 작업이 미리 계산) — 못 읽으면 아래 서버 길
+     gsr().withSuccessHandler(function (p) {
+       if (p && p.pending) { setTimeout(function () { stkLoad(false); }, 90000); return; }      // 아직 미리 읽기 전 — 1분 30초 뒤 다시
+@@ -5728,7 +5728,9 @@
+       if (out.length) STK.diff[c] = out;
+     });
+   }
++  var STK_OFF = true;      // f637(담당자): 재고시트 입고예정과 다르면 빨간 글씨 · [재고시트 상이] 필터 — 없앰
+   function stkBad(r) {
++    if (STK_OFF) return null;
+     if (mode !== "po" || !STK.plan || isClosed(r) || r.cancelled || r.state === "취소") return null;
+     return STK.diff[String(r.code || "").toUpperCase()] || null;
+   }
+@@ -5819,7 +5821,7 @@
+       $(x[0] + "-n").textContent = cnt ? cnt : "";
+     });
+     var SK = $("f-stk");
+-    SK.hidden = mode !== "po";
++    SK.hidden = STK_OFF || mode !== "po";
+     SK.setAttribute("aria-pressed", stkOnly ? "true" : "false");
+     SK.classList.toggle("on", stkOnly);
+     var ns = DATA.rows.filter(function (r) { return !(r.checks && r.checks._hidden) && stkBad(r); }).length;
+@@ -6216,7 +6218,12 @@
+             if (!gd) return '<td class="num dcol"></td>';
+             var gl = dDiff(gd, todayIso());
+             return '<td class="num dcol" title="' + (c.f === "_launch" ? "출시 예정일" : back ? "출시 예정일에서 거꾸로 센 발주 마감(희망 발주일 없음)" : "희망 발주일") + '">' + (back ? "<i>" : "") + esc(gd.slice(2).replace(/-/g, "/")) + (back ? "</i>" : "") +
+-              (gl >= 0 && gl <= 30 ? ' <span class="soon">D-' + gl + "</span>" : gl < 0 && c.f === "_wantPo" ? ' <span class="soon late">' + (-gl) + "일 지남</span>" : "") + "</td>";
++              (gl >= 0 && gl <= 30 ? ' <span class="soon">D-' + gl + "</span>" : gl < 0 && c.f === "_wantPo" ? ' <span class="soon late">' + (-gl) + "일 지남</span>" : "") +
++              (function () {      // f637: 아직 안 받은 샘플 기한이 발주 목표보다 늦음 — 샘플을 받기 전에 발주 목표가 지난다
++                if (c.f !== "_wantPo" || (typeof sampleEnd === "function" && sampleEnd(r))) return "";
++                var sl = sampleDueLast(r); if (!sl || sl.date <= gd) return "";
++                return '<br><span class="soon late spduelate" title="' + esc(sl.vendor + " 샘플 기한 " + sl.date + " 이 발주 목표 " + gd + " 보다 " + dDiff(sl.date, gd) + "일 늦습니다 — 발주 목표를 고치거나 샘플 기한을 당기세요") + '">샘플 ' + esc(sl.date.slice(5).replace("-", "/")) + " 늦음</span>";
++              })() + "</td>";
+           }
+           var raw = String((c.f === "planAt" && mode === "sample" ? samplePlanEff(r) : (c.f === "reqAt" && mode === "sample" ? sampleFirstReq(r) : r[c.f])) || "");
+           var toks = c.f === "arrivedAt" ? splitDates(raw) : [];
+@@ -8387,6 +8394,15 @@
+     var mine = row.vendors.filter(function (g) { return (g.owner || "미지정") === owner; });
+     return mine.length ? sampleDue(Object.assign({}, row, { vendors: mine })) : sampleDue(row);
+   }
++  /** f637: 아직 안 받은 회차 기한 중 가장 늦은 것(진행 중 업체만) — 발주 목표보다 늦으면 목록에 표시 */
++  function sampleDueLast(row) {
++    var last = null;
++    (row.vendors || []).forEach(function (g) {
++      if (SAMPLE_OFF[g.status] || g.status === "채택") return;
++      sampleRounds(row, g).rounds.forEach(function (R) { if (R.open && R.due && (!last || R.due > last.date)) last = { date: R.due, vendor: g.name }; });
++    });
++    return last;
++  }
+   function sampleDue(row) {
+     var best = null;
+     (row.vendors || []).forEach(function (g) {
