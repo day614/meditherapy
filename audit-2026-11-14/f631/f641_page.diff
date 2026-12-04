@@ -1,0 +1,213 @@
+--- /tmp/c640.html	2026-12-04 01:01:56.248094961 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn631/PageHtml.html	2026-12-04 01:04:02.978306131 +0000
+@@ -13161,7 +13161,7 @@
+       // f519(담당자: 입고예정이 하나만 · 잔량은 총합만 나옴): 지급 줄 기준 — 입고예정 날짜마다 그 예정 수량 · 입고된 날마다 그날 입고 수량.
+       //   발주수량 · 총 입고 · 잔량 · 발주금액 · 메모는 건의 첫 행에만(합계가 두 번 잡히지 않게)
+       // f624(담당자): 맨 앞에 종결 여부(진행 중 · 종결 · 취소 — 목록의 상태 필터와 같은 기준 isClosed) · 숨긴 건은 (숨김)
+-      head = ["진행/종결", "발주일", "입고목표", "입고예정", "예정수량", "제품입고일", "입고수량(그날)", "품목코드", "품목명", "차수", "품의번호", "결재문서번호", "구분", "브랜드", "채널", "업체",
++      head = ["건ID", "진행/종결", "발주일", "입고목표", "입고예정", "예정수량", "제품입고일", "입고수량(그날)", "품목코드", "품목명", "차수", "품의번호", "결재문서번호", "구분", "브랜드", "채널", "업체",
+         "발주수량", "총 입고수량", "잔량", "단가", "통화", "발주금액(원)", "담당자", "현재 단계", "진행상태", "메모"];
+       rows = [];
+       var lnOf = function (r) { var c = LN_CACHE && LN_CACHE[r.id]; return c && c.lines ? c.lines : null; };
+@@ -13185,29 +13185,35 @@
+         var n = P.length;
+         for (var i = 0; i < n; i++) {
+           var one = i === 0, e = P[i].e, a = P[i].a;
+-          rows.push([endOf, r.orderedAt || "", r.due || "", e ? e.d : "", e ? e.q : "", a ? a.d : "", a ? a.q : "", r.code || "", r.name || "", r.batch || "", r.doc || "", r.approvalNo || "",
++          rows.push([r.id, endOf, r.orderedAt || "", r.due || "", e ? e.d : "", e ? e.q : "", a ? a.d : "", a ? a.q : "", r.code || "", r.name || "", r.batch || "", r.doc || "", r.approvalNo || "",
+             r.cat || "", r.brand || "", r.channel || "", r.vendor || "", one ? qty : "", one ? Number(r.inQty) || 0 : "", one ? Number(r.remain) || 0 : "", price, curOf(r),
+             one ? Math.round(qty * price * curMul(r)) : "", r.owner || "", currentStepName(r), r.state || "", one ? memoOf(r) || "" : ""]);
+         }
+       });
+-      numCols = [4, 6, 16, 17, 18, 19, 21];
++      numCols = [5, 7, 17, 18, 19, 20, 22];
+     }
+     var d0 = new Date(), fname = (mode === "sample" ? "샘플목록_" : "발주목록_") + String(d0.getFullYear()).slice(2) + pad2(d0.getMonth() + 1) + pad2(d0.getDate());
+     // ExcelJS — 메모 · 링크처럼 줄바꿈이 든 칸은 셀 안에서 줄을 나눠 보인다
+-    var build = function () {
+-      var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet(mode === "sample" ? "샘플" : "발주");
+-      ws.columns = head.map(function (h) { return { header: h, width: /품목명|업체|메모|링크/.test(h) ? 36 : 12 }; });
++    // f641(담당자: 엑셀은 raw 데이터로 — 표시 버튼(mm.yyyy · RNL) · BOM 자재 입고까지): 발주는 시트 여러 개(건 1행 · 입고/예정 · 진행 항목 · 표시 버튼 · 지급 줄 · BOM 자재 입고 · 자재 입고 줄)
++    var SHEETS = [{ name: mode === "sample" ? "샘플" : "입고·예정", head: head, rows: rows, numCols: numCols }];
++    var addSheet = function (ws, sh) {
++      ws.columns = sh.head.map(function (h) { return { header: h, width: /품목명|자재명|업체|메모|링크|항목|버튼/.test(h) ? 30 : Math.max(10, Math.min(24, String(h).length * 1.6 + 2)) }; });
+       ws.getRow(1).font = { bold: true };
+-      rows.forEach(function (a) {
++      sh.rows.forEach(function (a) {
+         var rw = ws.addRow(a), lines = 1;
+         a.forEach(function (v, i) {
+           if (typeof v === "string" && v.indexOf(String.fromCharCode(10)) > -1) { rw.getCell(i + 1).alignment = { wrapText: true, vertical: "top" }; lines = Math.max(lines, v.split(String.fromCharCode(10)).length); }
+           else rw.getCell(i + 1).alignment = { vertical: "top" };
+-          if (numCols.indexOf(i) > -1 && typeof v === "number") rw.getCell(i + 1).numFmt = "#,##0";
++          if (typeof v === "number" && (!sh.numCols || sh.numCols.indexOf(i) > -1)) rw.getCell(i + 1).numFmt = "#,##0.####";
+         });
+-        if (lines > 1) rw.height = 15 * lines;
++        if (lines > 1) rw.height = 15 * Math.min(lines, 8);
+       });
+-      ws.views = [{ state: "frozen", ySplit: 1 }];
++      ws.views = [{ state: "frozen", ySplit: 1, xSplit: sh.xSplit || 0 }];
++      ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: sh.head.length } };
++    };
++    var build = function () {
++      var wb = new ExcelJS.Workbook();
++      SHEETS.forEach(function (sh) { addSheet(wb.addWorksheet(sh.name), sh); });
+       wb.xlsx.writeBuffer().then(function (buf) {
+         var a = document.createElement("a");
+         a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+@@ -13216,13 +13222,133 @@
+         toast(list.length + "건을 엑셀로 받았습니다" + (picked.length ? "(체크한 건)" : "(지금 필터)"));
+       });
+     };
+-    if (window.ExcelJS) { build(); return; }
++    var go = function () {
++      if (mode === "sample") { build(); return; }
++      toast("엑셀 만드는 중… (진행 항목 · 지급 줄 · BOM 자재 입고)");
++      poRawSheets(list, function (more) { SHEETS = [more.shift()].concat(SHEETS).concat(more); build(); });
++    };
++    if (window.ExcelJS) { go(); return; }
+     var sc = document.createElement("script");
+     sc.src = "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";
+-    sc.onload = build;
++    sc.onload = go;
+     sc.onerror = function () { toast("엑셀 모듈을 불러오지 못했습니다. 잠시 뒤 다시 해 주세요"); };
+     document.head.appendChild(sc);
+   }
++  /** f641 발주 엑셀 raw 시트들 — done([건 시트, 진행 항목, 표시 버튼, 지급 줄, BOM 자재 입고, 자재 입고 줄]). BOM · 자재 입고는 받아 온 뒤 */
++  function poRawSheets(list, done) {
++    var steps = DATA.steps || [], D2 = function (v) { return v == null ? "" : String(v); };
++    var base = function (r) { return [r.id, r.code || "", r.name || "", r.batch || ""]; };
++    var endOf = function (r) { var e = (r.cancelled || r.state === "취소") ? "취소" : isClosed(r) ? "종결" : "진행 중"; return e + (r.checks && r.checks._hidden ? "(숨김)" : ""); };
++    var flagTxt = function (v) { return v ? (v === 1 || v === true || v === "방금" ? "✓" : "✓ " + String(v).slice(0, 16)) : ""; };
++    // 항목 열(건 시트): 단계 · 항목마다 상태 열 + 요청일 · 데이터 버전 · 변경 종류(있는 항목만) + 표시 버튼마다 한 열
++    var cols = [];
++    steps.forEach(function (st, si) {
++      (st.items || []).forEach(function (it, i) {
++        var nm = (si + 1) + ". " + String(it.t || ""), k = itemKey(st, i), dl = /데이터 *파일 *이관/.test(String(it.t || ""));
++        cols.push({ h: nm, f: "st", st: st, it: it, i: i, k: k });
++        if (it.chg) cols.push({ h: nm + " · 변경 종류", f: "cs", it: it, k: k });
++        cols.push({ h: nm + " · 요청일", f: "req", it: it, k: k, opt: 1 });
++        if (dl) cols.push({ h: nm + " · 데이터 버전", f: "dv", it: it, k: k, opt: 1 });
++        (it.f || []).forEach(function (fl) { cols.push({ h: nm + " · [" + fl.t + "]", f: "fl", it: it, k: k, fk: fl.k }); });
++      });
++    });
++    var stTxt = function (r, c) {
++      if (!itemOn(r, c.it)) return "해당없음";
++      var ch = r.checks || {}, dd = r.dates || {}, k = c.k;
++      if (ch[k]) return "완료" + (dd["ct:" + k] ? " " + dd["ct:" + k] : "") + (dd["cw:" + k] ? " " + dd["cw:" + k] : "");
++      if (c.it.chg && chgDec(r, k) === "N") return "변경 없음";
++      if (ch["sk:" + k]) return "생략";
++      if (ch["_skip_" + c.st.id]) return "단계 건너뜀";
++      return "";
++    };
++    var cell = function (r, c) {
++      var ch = r.checks || {}, dd = r.dates || {}, k = c.k;
++      if (c.f === "st") return stTxt(r, c);
++      if (c.f === "cs") { var dec = chgDec(r, k); return dec === "Y" ? "변경 있음" + (ch["cs:" + k] ? ": " + ch["cs:" + k] : "") : dec === "N" ? "변경 없음" : ""; }
++      if (c.f === "req") return D2(dd["req:" + String(reqLinkKey(k)).replace(/[^A-Za-z0-9_-]/g, "")]);
++      if (c.f === "dv") return D2(dd["dv:" + String(k).replace(/[^A-Za-z0-9_-]/g, "")]);
++      if (c.f === "fl") return flagTxt(ch[flagKey(k, c.fk)]);
++      return "";
++    };
++    // 요청일 열은 값이 하나라도 있을 때만(빈 열이 너무 많지 않게)
++    cols = cols.filter(function (c) { return !c.opt || list.some(function (r) { return !!cell(r, c); }); });
++    var lnOf = function (r) { var c = LN_CACHE && LN_CACHE[r.id]; return c && c.lines ? c.lines : []; };
++    var headO = ["건ID", "품목코드", "품목명", "차수", "진행/종결", "발주일", "입고목표", "품의번호", "결재문서번호", "구분", "브랜드", "채널", "업체", "발주수량", "총 입고수량", "잔량", "단가", "통화", "발주금액(원)",
++      "담당자", "발주요청팀", "요청팀 담당자", "현재 단계", "진행상태", "상신일", "승인일", "남은 예정수량", "다음 입고예정", "BOM 자재 수", "BOM 자재 다 받음", "메모"];
++    var matSum = {};      // 건ID → { n, full }
++    var shO = { name: "발주(건)", head: headO.concat(cols.map(function (c) { return c.h; })), rows: [], xSplit: 3 };
++    var shP = { name: "진행 항목", head: ["건ID", "품목코드", "품목명", "차수", "단계", "항목", "상태", "체크 시각", "체크한 사람", "변경 여부", "변경 종류", "요청일", "데이터 버전", "표시 버튼(켜짐)"], rows: [] };
++    var shF = { name: "표시 버튼", head: ["건ID", "품목코드", "품목명", "차수", "단계", "항목", "버튼", "켜짐", "켠 시각"], rows: [] };
++    var shL = { name: "지급 줄", head: ["건ID", "품목코드", "품목명", "차수", "업체", "종류", "날짜", "수량", "금액", "지급월", "채널", "메모"], rows: [] };
++    var shM = { name: "BOM 자재 입고", head: ["건ID", "품목코드", "품목명", "발주 차수", "BOM 차수", "발주수량", "자재코드", "자재명", "자재 구분", "구매", "자재 업체", "1개당 소요량", "필요수량", "입고수량", "남은 수량", "입고 기준", "연결 사급 발주", "연결 발주 남은 예정"], rows: [] };
++    var shI = { name: "자재 입고 줄", head: ["건ID", "품목코드", "품목명", "차수", "자재코드", "자재명", "입고일", "수량", "메모", "저장한 사람", "저장 시각"], rows: [] };
++    var fin = function (MA) {
++      var byO = {}, lkO = {};
++      ((MA && MA.lines) || []).forEach(function (x) { (byO[x.oid] = byO[x.oid] || []).push(x); });
++      ((MA && MA.links) || []).forEach(function (x) { (lkO[x.oid] = lkO[x.oid] || {})[x.code] = { link: x.link, by: x.by, at: x.at }; });
++      list.forEach(function (r) {
++        var b = base(r), ch = r.checks || {}, dd = r.dates || {};
++        // 진행 항목 · 표시 버튼(긴 표)
++        steps.forEach(function (st, si) {
++          (st.items || []).forEach(function (it, i) {
++            var k = itemKey(st, i), c0 = { st: st, it: it, k: k }, on = [];
++            (it.f || []).forEach(function (fl) {
++              var v = ch[flagKey(k, fl.k)];
++              if (v) on.push(fl.t);
++              shF.rows.push(b.concat([(si + 1) + ". " + (st.title || st.id), it.t || "", fl.t, v ? "Y" : "N", v && v !== 1 && v !== true && v !== "방금" ? String(v).slice(0, 16) : ""]));
++            });
++            var s0 = stTxt(r, c0), dec = it.chg ? chgDec(r, k) : "";
++            shP.rows.push(b.concat([(si + 1) + ". " + (st.title || st.id), it.t || "", s0.replace(/^완료.*/, "완료") || "미완", D2(dd["ct:" + k]), D2(dd["cw:" + k]),
++              dec === "Y" ? "변경 있음" : dec === "N" ? "변경 없음" : "", dec === "Y" ? D2(ch["cs:" + k]) : "",
++              D2(dd["req:" + String(reqLinkKey(k)).replace(/[^A-Za-z0-9_-]/g, "")]), D2(dd["dv:" + String(k).replace(/[^A-Za-z0-9_-]/g, "")]), on.join(", ")]));
++          });
++        });
++        // 지급 줄
++        var L = lnOf(r), leftPlan = 0, nextEta = "";
++        L.forEach(function (x) {
++          if (x.kind === "예정") { leftPlan += lnNum(x.qty); if (x.date && (!nextEta || String(x.date) < nextEta)) nextEta = String(x.date); }
++          shL.rows.push(b.concat([r.vendor || "", x.kind || "", D2(x.date), lnNum(x.qty), lnNum(x.amt), D2(x.payYm), D2(x.ch), D2(x.memo)]));
++        });
++        // BOM 자재 입고
++        var mats = miMats(r) || [], st0 = { lines: (byO[r.id] || []).map(function (x) { return x; }), links: lkO[r.id] || {} }, full = mats.length ? true : "";
++        mats.forEach(function (m) {
++          var lk = miLinkOf(r, m, st0), inQ = 0, plan = 0, how = "여기서 적음", lkTxt = "";
++          if (lk.id) {
++            var LL = (LN_CACHE[lk.id] && LN_CACHE[lk.id].lines) || [];
++            LL.forEach(function (x) { if (x.kind === "입고") inQ += miQty(x.qty); else if (x.kind === "예정") plan += miQty(x.qty); });
++            how = lk.auto ? "사급 발주(자동 연결)" : "사급 발주(연결)";
++            lkTxt = lk.r ? [lk.r.code, lk.r.batch, lk.r.vendor, lk.r.state].filter(Boolean).join(" · ") + " [" + lk.id + "]" : lk.id + " (없음)";
++          } else st0.lines.forEach(function (x) { if (x.code === m.code) inQ += miQty(x.qty); });
++          inQ = miQty(inQ);
++          var left = miQty(m.need - inQ);
++          if (left > 0) full = false;
++          shM.rows.push([r.id, r.code || "", r.name || "", r.batch || "", mats.at ? mats.at + "차" : "", Number(r.qty) || 0, m.code, m.name || miItemName(m.code), m.type || "", m.buy || "", m.vendor || "",
++            m.per, m.need, inQ, left, how, lkTxt, lk.id ? miQty(plan) : ""]);
++        });
++        st0.lines.forEach(function (x) {
++          shI.rows.push(b.concat([x.code, miItemName(x.code), D2(x.d), miQty(x.qty), D2(x.memo), D2(x.by).split("@")[0], miAt(x.at)]));
++        });
++        matSum[r.id] = { n: mats.length, full: full };
++        var qty = Number(r.qty) || 0, price = Number(r.price) || 0, ms = matSum[r.id];
++        shO.rows.push(b.concat([endOf(r), r.orderedAt || "", r.due || "", r.doc || "", r.approvalNo || "", r.cat || "", r.brand || "", r.channel || "", r.vendor || "",
++          qty, Number(r.inQty) || 0, Number(r.remain) || 0, price, curOf(r), Math.round(qty * price * curMul(r)), r.owner || "", r.team || "", r.reqOwner || "",
++          currentStepName(r), r.state || "", D2(dd.submitted), D2(dd.approved), leftPlan, nextEta, ms.n || "", ms.n ? (ms.full ? "Y" : "N") : "", memoOf(r) || ""])
++          .concat(cols.map(function (c) { return cell(r, c); })));
++      });
++      if (!(BV_ALL || BV_ALL_SNAP)) shM.rows.push(["(BOM 을 아직 못 받아 자재를 계산하지 못했습니다 — 잠시 뒤 다시 받아 주세요)"]);
++      if (MA && MA.err) shI.rows.push(["(자재 입고 줄을 읽지 못했습니다: " + MA.err + ")"]);
++      done([shO, shP, shF, shL, shM, shI]);
++    };
++    var waitBom = function (n, then) {
++      if (BV_ALL || BV_ALL_SNAP || n <= 0) { then(); return; }
++      if (n === 40) bomAllEnsure(0);
++      setTimeout(function () { waitBom(n - 1, then); }, 500);
++    };
++    waitBom(40, function () {
++      gsr().withSuccessHandler(function (MA) { fin(MA || {}); })
++        .withFailureHandler(function (e) { fin({ err: String((e && e.message) || e).slice(0, 120) }); }).apiMatInbAll();
++    });
++  }
+   /** 날짜 여러 개(26/10/19, 26/11/30) → 날짜순 목록(엑셀에서 날짜마다 한 행) */
+   function datesArr(raw, r) {
+     var toks = splitDates(raw);
+@@ -13352,7 +13478,8 @@
+       ] },
+       { t: "여러 건 한꺼번에 · 목록 설정", kw: "일괄 담당자 숨기기 목록 설정 엑셀 메모", steps: [
+         "목록 왼쪽 체크박스로 고르면 아래에 일괄 바가 뜹니다: 단계 완료 처리 / 건너뛰기, 담당자 지정, 상신일 · 승인일 · 발주일 적용, 현황에서 숨기기.",
+-        "[목록 설정]으로 보일 칸 · 순서를 정하고, [엑셀]로 지금 보이는 목록을 받습니다.",
++        "[목록 설정]으로 보일 칸 · 순서를 정하고, [엑셀]로 지금 보이는 목록(체크한 건이 있으면 그 건만)을 받습니다.",
++        "발주 엑셀은 원자료(raw) 시트 7개입니다: 발주(건 1행 — 진행 항목마다 완료 시각 · 표시 버튼 [mm.yyyy] [RNL] 등 열) · 입고·예정 · 진행 항목 · 표시 버튼 · 지급 줄 · BOM 자재 입고(필요 · 입고 · 남은 수량) · 자재 입고 줄. 시트마다 건ID 로 이어 볼 수 있습니다.",
+         "표의 [+ 메모]는 발주 DB 비고 칸에 저장됩니다."
+       ] },
+       { t: "발주정보 고치기", kw: "품목명 코드 업체 수량 단가 지급월 제품입고 수정", steps: [
+@@ -17560,8 +17687,8 @@
+       .sort(function (a, b) { return a.done - b.done || a.dist - b.dist || (String(a.r.id) < String(b.r.id) ? 1 : String(a.r.id) > String(b.r.id) ? -1 : 0); });
+   }
+   /** 자재의 연결: { id, r, auto, none, gone, hint, cands } — id 가 있으면 보기 전용 */
+-  function miLinkOf(row, m) {
+-    var st = MI.st || {}, L = (st.links || {})[m.code], cands = m.buy === "사급" || L ? miCands(row, m.code) : [];
++  function miLinkOf(row, m, st0) {
++    var st = st0 || MI.st || {}, L = (st.links || {})[m.code], cands = m.buy === "사급" || L ? miCands(row, m.code) : [];
+     if (L && L.link === "-") return { none: 1, cands: cands };
+     if (L && L.link) { var r = rowById(L.link); return { id: L.link, r: r, gone: !r, cands: cands, by: L.by }; }
+     if (m.buy !== "사급" || !cands.length) return { cands: cands };

@@ -1,0 +1,21 @@
+--- /tmp/m640.js	2026-12-04 01:01:56.252831393 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn631/MatInb.js	2026-12-04 01:02:04.225536248 +0000
+@@ -24,6 +24,18 @@
+   if (matDbUse_()) return matDbGet_(oid);
+   return matSheetState_(matSheetRead_(), oid);
+ }
++/** 화면: 발주 엑셀(raw)용 — 모든 건의 자재 입고 줄 · 사급 연결(f641). 회사판은 Supabase 원본, 개인용 · 켜지기 전은 숨김 탭 */
++function apiMatInbAll() {
++  if (matDbUse_() && typeof matDbAll_ === 'function') {
++    var A = matDbAll_('/rest/v1/rb_mat_inb?select=id,oid,code,d,qty,memo,by_email,at&order=oid,code,d,at,id');
++    var B = matDbAll_('/rest/v1/rb_mat_link?select=oid,code,link,by_email,at&order=oid,code');
++    return { lines: A.map(function (x) { return { id: str_(x.id), oid: str_(x.oid), code: str_(x.code).toUpperCase(), d: str_(x.d).slice(0, 10), qty: Number(x.qty) || 0, memo: str_(x.memo), by: str_(x.by_email), at: str_(x.at) }; }),
++      links: B.map(function (x) { return { oid: str_(x.oid), code: str_(x.code).toUpperCase(), link: str_(x.link), by: str_(x.by_email), at: str_(x.at) }; }) };
++  }
++  var S = matSheetRead_();
++  return { lines: S.lines.map(function (x) { return { id: x.id, oid: x.oid, code: x.code, d: x.d, qty: x.qty, memo: x.memo, by: x.by, at: x.at }; }),
++    links: S.links.map(function (x) { return { oid: x.oid, code: x.code, link: x.link, by: x.by, at: x.at }; }) };
++}
+ /** 화면: 저장 — op = add(줄 더하기) · set(고치기) · del(지우기) · link(사급 연결 바꾸기). 결과 = 그 건의 지금 값 */
+ function apiMatInbSave(op, args) {
+   requireEditor_();
