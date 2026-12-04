@@ -1,0 +1,28 @@
+--- /tmp/c639.html	2026-12-04 00:42:21.145024523 +0000
++++ /tmp/claude-0/-home-user-meditherapy/6efaa76e-feff-567e-905e-d4f75ec9b4d0/scratchpad/cn631/PageHtml.html	2026-12-04 00:42:22.057764504 +0000
+@@ -655,7 +655,9 @@
+   .rcvnext { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+   /* f236: [수신] 을 누르면 나오는 칸(수신일 · 검토 · 메모 · 확인)은 회차 제목 아래 줄로 — 같은 줄에 두면 제목 칸이 눌려 글자가 겹쳤다 */
+   .tlrow.req > .tlrcvbox:has(.rcvnext), .tlrow.sub > .tlrcvbox:has(.rcvnext) { grid-column: 2 / 4; grid-row: 2; justify-self: stretch; white-space: normal; }
+-  .tlrcvbox .rcvnext { display: flex; width: 100%; }
++  .tlrcvbox .rcvnext { display: flex; width: 100%; background: #ecfdf3; border: 1px solid #abefc6; border-radius: 6px; padding: 6px 8px; box-sizing: border-box; }
++  .rcvnext .rcvttl { color: #067647; font-size: 12.5px; margin-right: 4px; }
++  .rcvnext .rcvlb { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-2); }
+   .tlrcvbox .rcvnext input[type="text"]:not(.dtxt) { flex: 1 1 200px; }
+   .rcvnext select, .rcvnext input[type="text"]:not(.dtxt) { font: inherit; font-size: 12px; padding: 3px 6px; border: 1px solid var(--line-strong); border-radius: 5px; }
+   .rcvnext input[type="text"]:not(.dtxt) { min-width: 180px; }
+@@ -8287,11 +8289,11 @@
+ 
+     if (d) h += '<span class="rcvd" title="' + d + ' 수신 — 아래 수신 줄에서 취소">✓ 수신</span>' + rvBox(q);
+     else if (SAMPLE_OFF[q.status]) h += '<button type="button" class="rcvx" data-sundrop="' + q.row + '" title="이 샘플 ' + esc(q.status) + '을 취소하고 진행중으로">✕ ' + esc(q.status) + " 취소</button>";
+-    else if (RCVEDIT === q.row) h += '<span class="rcvnext"><input type="date" data-rcvdate="' + q.row + '" value="' + todayIso() + '">' +
++    else if (RCVEDIT === q.row) h += '<span class="rcvnext"><b class="rcvttl">샘플 수신 처리</b><label class="rcvlb">받은 날 <input type="date" data-rcvdate="' + q.row + '" value="' + todayIso() + '"></label>' +      // f640: 이름표 없이 칸만 떠서 '회차 고치기(수정 모드)'로 보였다(담당자)
+       // 수신한 뒤 어떻게 하나(2026-11-02 담당자 — 받았다고 다 채택 · 탈락이 아니다): 전달(요청부서 검토) · 보관 · 자체 탈락
+-      '<select data-rcvnext="' + q.row + '" title="받은 샘플을 어떻게 하나"><option value="rv">전달 · 검토 요청</option><option value="keep">보관(전달 안 함)</option><option value="drop">자체 탈락</option></select>' +
++      '<label class="rcvlb">받은 뒤 <select data-rcvnext="' + q.row + '" title="받은 샘플을 어떻게 하나"><option value="rv">전달 · 검토 요청</option><option value="keep">보관(전달 안 함)</option><option value="drop">자체 탈락</option></select></label>' +
+       '<input type="text" data-rcvmemo="' + q.row + '" placeholder="메모(선택) — 예: 색상 불량 자체 탈락">' +
+-      '<button type="button" class="btn btn-sm btn-solid" data-rcvok="' + q.row + '">확인</button><button type="button" class="btn-quiet btn-sm" data-rcvno="1">취소</button></span>';
++      '<button type="button" class="btn btn-sm btn-solid" data-rcvok="' + q.row + '">수신 확인</button><button type="button" class="btn-quiet btn-sm" data-rcvno="1" title="수신하지 않고 닫기">닫기</button></span>';
+     else h += '<button type="button" class="btn btn-sm" data-rcv="' + q.row + '" title="이 회차 샘플을 받았으면 — 수신일을 넣고 상태를 수신으로">수신</button>' +
+       '<button type="button" class="btn btn-sm sdropq" data-sdropq="' + q.row + '" title="이 샘플(회차)만 드롭 — 업체는 그대로(다른 회차 · 새 요청은 계속)">샘플<br>드롭</button>';
+     return h + "</span>";
