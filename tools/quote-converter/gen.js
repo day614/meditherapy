@@ -101,7 +101,8 @@
   // entries: [{pi, item, img}]
   async function build(ExcelJS, tplJson, entries, rules) {
     const wb = new ExcelJS.Workbook();
-    wb.model = revive(tplJson);
+    const fromJson = typeof tplJson === 'string';
+    if (fromJson) wb.model = revive(tplJson); else await wb.xlsx.load(tplJson);
     const base = wb.getWorksheet(T);
     const used = {}, names = entries.map((e, i) => {
       let n = sheetName(e.item, i); while (used[n]) n = n.slice(0, 27) + '_' + (i + 1); used[n] = 1; return n;

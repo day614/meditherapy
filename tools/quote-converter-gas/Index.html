@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>견적서 변환기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 구매팀 실무 도구 — 차분하고 정확하게, 숫자가 주인공
+   IDEA: 메디테라피 표준 견적서 양식 그 자체 — 남색 머리띠, 노란 입력칸
+   PICTURE: 품목 카드마다 단가 분해 막대(맨사출/색사출/인쇄/코팅)
+   COLOUR and TYPE: 양식의 남색 #1F3864, 입력칸 노랑 #FFF8E1, 강조 #E8A317 · Noto Sans KR
+   LAYOUT: 상단 업로드+규칙, 아래 PI별 품목 카드, 하단 고정 받기 바 */
+:root{color-scheme:light dark;--bg:light-dark(#f6f7fa,#0e1524);--card:light-dark(#fff,#16203a);--ink:light-dark(#18202e,#e8ecf4);--mut:light-dark(#5d6677,#9aa5bb);--navy:#1F3864;--line:light-dark(#dde2ea,#2a3654);--in:light-dark(#FFF8E1,#2a2a1c);--acc:#E8A317;--bad:#c62828;
+--c1:#1F3864;--c2:#4f7cc2;--c3:#E8A317;--c4:#7aa874}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;padding-bottom:150px}
+header{background:var(--navy);color:#fff;padding:22px max(5vw,16px) 20px}
+header h1{margin:0;font-size:clamp(24px,3.4vw,34px);line-height:1.1;font-weight:700}
+header p{margin:6px 0 0;color:#c9d4ea;max-width:70ch}
+main{max-width:1240px;margin:0 auto;padding:20px max(4vw,14px)}
+.top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.panel h2{margin:0 0 10px;font-size:17px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:22px;text-align:center;cursor:pointer;transition:background .15s}
+.drop.on{background:var(--in);border-color:var(--acc)}
+.drop b{display:block;font-size:16px}.drop small{color:var(--mut)}
+.files{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:13px;display:flex;gap:6px;align-items:center}
+.chip button{border:0;background:none;color:var(--mut);cursor:pointer;font-size:15px;min-height:auto;padding:0 2px}
+button{font:inherit;min-height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--navy);color:#fff;border-color:var(--navy);font-weight:500}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.status{font-size:14px;color:var(--mut);margin-top:8px;min-height:21px}.status.err{color:var(--bad)}
+label.f{display:flex;flex-direction:column;font-size:12.5px;color:var(--mut);gap:3px}
+input,select{font:inherit;font-size:15px;color:var(--ink);background:var(--in);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-height:38px;width:100%}
+input[type=checkbox]{width:18px;height:18px;min-height:auto;accent-color:var(--navy)}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.pi{margin-top:22px}
+.pihead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline;border-bottom:2px solid var(--navy);padding-bottom:6px;margin-bottom:10px}
+.pihead h3{margin:0;font-size:20px}
+.pihead .sum{color:var(--mut);font-size:14px}
+details{margin:6px 0}summary{cursor:pointer;color:var(--mut);font-size:14px;padding:4px 0}
+.item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0;display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px}
+@media(max-width:600px){.item{grid-template-columns:minmax(0,1fr)}}
+.pic{width:120px;height:110px;border:1px dashed var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;font-size:12px;color:var(--mut);text-align:center;cursor:pointer;background:var(--bg)}
+.pic img{max-width:100%;max-height:100%}
+.pic .x{position:absolute;top:2px;right:2px;min-height:auto;padding:0 6px;font-size:12px}
+.flags{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 6px;font-size:14px}
+.flags label{display:flex;gap:6px;align-items:center}
+.bar{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--bg);margin-top:8px}
+.bar span{height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin-top:6px;font-variant-numeric:tabular-nums}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.legend .neg{color:var(--bad);font-weight:700}
+.ihead{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:8px}
+.ihead input{font-weight:700;font-size:16px;max-width:360px}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px max(4vw,14px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;z-index:5}
+.dock .msg{margin-right:auto;font-size:14px;color:var(--mut)}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+</style></head><body>
+<header><h1>견적서 변환기</h1><p>협력사 PI(PDF·이미지)를 넣으면 메디테라피 용기 견적서 양식으로, 맨사출 단가와 후가공 단가를 나눠 품목별 엑셀을 만듭니다.</p></header>
+<main>
+ <div class="top">
+  <section class="panel">
+   <h2>1. PI 올리기</h2>
+   <div class="drop" id="drop" tabindex="0" role="button"><b>PI 파일을 끌어다 놓거나 눌러서 선택</b><small>PDF, PNG, JPG · 여러 개 가능 (견적서마다 PI 하나씩 인식)</small></div>
+   <input type="file" id="file" accept=".pdf,image/*" multiple hidden>
+   <div class="files" id="files"></div>
+   <div class="row"><button class="pri" id="read" disabled>AI로 읽기</button><button id="addPi">직접 입력</button></div>
+   <div class="status" id="status"></div>
+  </section>
+  <section class="panel">
+   <h2>2. 후가공 단가 기준 (元)</h2>
+   <div class="rules">
+    <label class="f">인쇄 (도당)<input id="r_print" type="number" step="0.001" inputmode="decimal"></label>
+    <label class="f">색사출<input id="r_color" type="number" step="0.001" inputmode="decimal"></label>
+    <label class="f">코팅 (건당)<input id="r_coat" type="number" step="0.001" inputmode="decimal"></label>
+   </div>
+   <p class="note">맨사출 = PI 단가 − (색사출 + 인쇄 × 도수 + 코팅 × 건수). 튜브 바니쉬와 캡 스프레이 코팅은 각각 1건으로 칩니다. 기준은 이 브라우저에 저장됩니다.</p>
+  </section>
+ </div>
+ <div id="list"><div class="empty" id="empty">PI를 올리고 "AI로 읽기"를 누르면 여기에 품목이 나옵니다. 읽은 값은 모두 고칠 수 있습니다.</div></div>
+</main>
+<div class="dock"><span class="msg" id="dmsg">품목 0개</span><input id="folder" placeholder="저장할 드라이브 폴더 링크 (비우면 내 드라이브/견적서 변환기)" aria-label="드라이브 폴더 링크" style="max-width:340px"><button id="toDrive" disabled>드라이브에 저장</button><button id="dlAll" disabled>통합본 받기 (.xlsx)</button><button class="pri" id="dlEach" disabled>품목별 받기 (.zip)</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<?!= include('Gen') ?>
+<?!= include('Tpl') ?>
+<script>
+{
+const $ = id => document.getElementById(id);
+const st = { pis: [], files: [] };
+let tplJson = null;
+const sample = true, downloads = true;
+const RK = 'qg_rules', DK = 'qg_draft';
+const rules = Object.assign({ printPerColor: 0.06, colorInjection: 0.06, coating: 0.5 }, load(RK));
+function load(k) { try { return JSON.parse(localStorage.getItem(k) || 'null') || {}; } catch (e) { return {}; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+$('r_print').value = rules.printPerColor; $('r_color').value = rules.colorInjection; $('r_coat').value = rules.coating;
+[['r_print', 'printPerColor'], ['r_color', 'colorInjection'], ['r_coat', 'coating']].forEach(([id, k]) =>
+  $(id).addEventListener('input', e => { rules[k] = Number(e.target.value) || 0; save(RK, rules); renderBars(); }));
+
+const status = (t, err) => { $('status').textContent = t; $('status').className = 'status' + (err ? ' err' : ''); };
+const fmt = v => (Math.round(v * 1000) / 1000).toFixed(3);
+
+{ const bin = atob(TPL_B64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); tplJson = u.buffer; }
+const gas = (fn, ...args) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(e => no({ message: e && e.message || String(e) }))[fn](...args));
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = '';
+
+/* ---------- 파일 ---------- */
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('on'); };
+drop.ondragleave = () => drop.classList.remove('on');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('on'); addFiles(e.dataTransfer.files); };
+$('file').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+function addFiles(fl) { for (const f of fl) if (/pdf|image/.test(f.type) || /\.pdf$/i.test(f.name)) st.files.push(f); renderFiles(); }
+function renderFiles() {
+  const box = $('files'); box.textContent = '';
+  st.files.forEach((f, i) => {
+    const c = document.createElement('span'); c.className = 'chip'; c.textContent = f.name;
+    const x = document.createElement('button'); x.textContent = '×'; x.setAttribute('aria-label', f.name + ' 빼기');
+    x.onclick = () => { st.files.splice(i, 1); renderFiles(); }; c.appendChild(x); box.appendChild(c);
+  });
+  refresh();
+}
+
+async function toPages(f) {
+  const pages = [];
+  if (/pdf/.test(f.type) || /\.pdf$/i.test(f.name)) {
+    const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+    let text = '';
+    for (let p = 1; p <= Math.min(pdf.numPages, 4); p++) {
+      const pg = await pdf.getPage(p), vp = pg.getViewport({ scale: 2 });
+      const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+      await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      const tc = await pg.getTextContent(); text += tc.items.map(i => i.str).join(' ') + '\n';
+      pages.push({ cv });
+    }
+    pages.text = text;
+  } else {
+    const bmp = await createImageBitmap(f); const cv = document.createElement('canvas');
+    cv.width = bmp.width; cv.height = bmp.height; cv.getContext('2d').drawImage(bmp, 0, 0); pages.push({ cv }); pages.text = '';
+  }
+  return pages;
+}
+function toJpeg(cv) {
+  const max = 2000, r = Math.min(1, max / Math.max(cv.width, cv.height)), c = document.createElement('canvas');
+  c.width = Math.round(cv.width * r); c.height = Math.round(cv.height * r);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(cv, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+}
+function crop(cv, box) {
+  if (!box || box.length !== 4) return null;
+  const [x0, y0, x1, y1] = box.map(Number); if (!(x1 > x0 && y1 > y0)) return null;
+  const sx = cv.width / 1000, sy = cv.height / 1000, w = Math.round((x1 - x0) * sx), h = Math.round((y1 - y0) * sy);
+  if (w < 10 || h < 10) return null;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(cv, Math.round(x0 * sx), Math.round(y0 * sy), w, h, 0, 0, w, h);
+  return { base64: c.toDataURL('image/png').split(',')[1], w, h };
+}
+
+const PROMPT = `You read a supplier's Proforma Invoice (PI) for cosmetic tubes/containers and return JSON only, no prose, no code fence.
+Return: {"piNo":"","date":"YYYY-MM-DD","validity":"","supplier":"","contact":"","email":"","tel":"","address":"","payment":"","incoterm":"","sampleLT":"","productionLT":"","total":0,"items":[ITEM]}
+ITEM = {"shortName":"short Korean label e.g. 'D30 숏플립 30ml'","description":"Korean / Chinese product name e.g. 'D30 숏 플립탑캡 튜브 / D30 短翻盖软管'","capacity":"30ML","diameter":30,"length":90,"tubeMaterial":"5층 PE+EVOH","capMaterial":"PP","tubeColor":"유색 (Colored)","capColor":"유광 유색","varnish":"유광|무광|''","printing":"Korean e.g. '실크 2도'","printColors":2,"modelNo":"","capSpec":"","qty":10000,"unitPrice":0.941,"remark":"Korean e.g. '오픈엔드 + 호일 실링'","colorInjection":true,"colorInjectionNote":"","tubeCoating":true,"capCoating":false,"capCoatingNote":"","page":0,"pictureBox":[x0,y0,x1,y1]}
+Rules:
+- Write Korean for descriptive fields; keep numbers as numbers; payment/incoterm/LT in Korean with Chinese after ' / ' when helpful (e.g. "선금 50% + 선적 전 잔금 50% / 50%定金，出货前付50%尾款", "FOB Shenzhen / 深圳FOB").
+- printColors = total number of print colours across all methods (e.g. "3C silk screen + 1C gradient offset" = 4).
+- colorInjection = true when the cap or another injected part (rod, etc.) is coloured by injection ("Colored cap", "pink cap", "pink rod"). A cap coloured by spray does NOT count, but a coloured rod still does. Count it once. Put what is coloured in colorInjectionNote (e.g. "유광 유색 캡 색사출", "핑크 로드 색사출").
+- tubeCoating = true when the tube/sleeve has a varnish (glossy or matte).
+- capCoating = true when the cap is sprayed or coated (e.g. "Outsourced spray matte pink cap"); describe it in capCoatingNote (e.g. "캡 외주 무광 핑크 스프레이 코팅").
+- validity: e.g. "PI 기준 1개월 / 报价有效期一个月" if the PI says valid one month.
+- page = 0-based index of the page image showing that item; pictureBox = the item's reference picture cell (Ref. Picture column) on that page, as integers 0-1000 relative to page width/height. Use [] if none.
+- Empty string for anything not on the PI. Do not invent values.`;
+
+$('read').onclick = async () => {
+  if (!sample) return;
+  $('read').disabled = true;
+  try {
+    for (let fi = 0; fi < st.files.length; fi++) {
+      const f = st.files[fi];
+      status(`${f.name} 읽는 중… (${fi + 1}/${st.files.length})`);
+      const pages = await toPages(f);
+      const jpgs = pages.map(p => toJpeg(p.cv));
+      const input = PROMPT + `\n\nThere are ${pages.length} page image(s), in order.` + (pages.text ? `\nText extracted from the PDF:\n${pages.text.slice(0, 12000)}` : '');
+      const text = await gas('readPI', { images: jpgs, prompt: input });
+      const raw = text.replace(/^[\s\S]*?\{/, '{').replace(/\}[^}]*$/, '}');
+      let pi; try { pi = JSON.parse(raw); } catch (e) { throw { message: `${f.name}: AI 답을 해석하지 못했습니다. 다시 눌러 주세요.` }; }
+      pi.items = (pi.items || []).map(it => {
+        const pg = pages[Number(it.page) || 0] || pages[0];
+        return Object.assign(it, { img: crop(pg.cv, it.pictureBox) });
+      });
+      pi.source = f.name;
+      st.pis.push(pi);
+    }
+    st.files = []; renderFiles(); render();
+    status('다 읽었습니다. 값과 체크 항목을 확인한 뒤 받으세요.');
+  } catch (e) {
+    status((e.message || '읽기에 실패했습니다.') + ' "직접 입력"으로도 넣을 수 있습니다.', true);
+  }
+  refresh();
+};
+
+$('addPi').onclick = () => { st.pis.push({ piNo: '', supplier: '', items: [blank()] }); render(); };
+const blank = () => ({ shortName: '새 품목', qty: 10000, unitPrice: 0, printColors: 0, colorInjection: false, tubeCoating: false, capCoating: false });
+
+/* ---------- 화면 ---------- */
+const PIF = [['piNo', 'PI 번호'], ['date', '견적일 (YYYY-MM-DD)'], ['validity', '유효기간'], ['supplier', '협력사명'], ['contact', '담당자'], ['email', '이메일'], ['tel', '전화'], ['address', '주소'], ['payment', '결제 조건'], ['incoterm', '납품 조건'], ['sampleLT', '샘플 LT'], ['productionLT', '생산 LT'], ['total', 'PI 총액 (元)']];
+const ITF = [['description', '제품명'], ['capacity', '용량'], ['diameter', '직경 (mm)'], ['length', '길이 (mm)'], ['modelNo', '모델 번호'], ['qty', '수량'], ['unitPrice', 'PI 단가 (元)'], ['printing', '인쇄 사양'], ['printColors', '인쇄 도수'], ['varnish', '바니쉬'], ['tubeMaterial', '튜브 재질'], ['tubeColor', '튜브 색상'], ['capMaterial', '캡 재질'], ['capColor', '캡 색상'], ['capSpec', '캡 사양'], ['remark', '비고'], ['colorInjectionNote', '색사출 내용'], ['capCoatingNote', '캡 코팅 내용']];
+const MAIN = ['description', 'capacity', 'qty', 'unitPrice', 'printColors', 'varnish'];
+const NUM = ['diameter', 'length', 'qty', 'unitPrice', 'printColors', 'total'];
+
+function field(obj, k, label, onChange) {
+  const l = document.createElement('label'); l.className = 'f'; l.textContent = label;
+  const i = document.createElement('input'); i.value = obj[k] ?? '';
+  if (NUM.includes(k)) { i.type = 'number'; i.step = 'any'; i.inputMode = 'decimal'; }
+  i.oninput = () => { obj[k] = NUM.includes(k) ? (i.value === '' ? '' : Number(i.value)) : i.value; onChange && onChange(); persist(); };
+  l.appendChild(i); return l;
+}
+function check(obj, k, label) {
+  const l = document.createElement('label'); const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!obj[k];
+  c.onchange = () => { obj[k] = c.checked; renderBars(); persist(); }; l.append(c, document.createTextNode(label)); return l;
+}
+const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+function render() {
+  const list = $('list'); list.textContent = '';
+  if (!st.pis.length) { list.appendChild($('empty') || el('div', 'empty', 'PI를 올려 주세요.')); refresh(); return; }
+  st.pis.forEach((pi, pidx) => {
+    const sec = el('section', 'pi'), head = el('div', 'pihead');
+    head.append(el('h3', '', pi.piNo || ('PI ' + (pidx + 1))), el('span', 'sum', `${pi.supplier || ''} · 품목 ${pi.items.length}개${pi.total ? ' · 총액 ¥' + Number(pi.total).toLocaleString() : ''}`));
+    const rm = el('button', '', 'PI 삭제'); rm.onclick = () => { st.pis.splice(pidx, 1); render(); persist(); }; head.appendChild(rm);
+    sec.appendChild(head);
+    const det = el('details'); det.appendChild(el('summary', '', 'PI 기본정보 · 거래조건'));
+    const g = el('div', 'grid'); PIF.forEach(([k, lb]) => g.appendChild(field(pi, k, lb))); det.appendChild(g); sec.appendChild(det);
+    pi.items.forEach((it, iidx) => sec.appendChild(itemCard(pi, it, iidx)));
+    const add = el('button', '', '+ 품목 추가'); add.onclick = () => { pi.items.push(blank()); render(); persist(); }; sec.appendChild(add);
+    list.appendChild(sec);
+  });
+  renderBars(); refresh();
+}
+
+function itemCard(pi, it, iidx) {
+  const c = el('div', 'item');
+  const pic = el('div', 'pic'); pic.title = '참고 이미지 바꾸기';
+  const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.hidden = true;
+  const drawPic = () => {
+    pic.textContent = '';
+    if (it.img) { const im = new Image(); im.src = 'data:image/png;base64,' + it.img.base64; im.alt = '참고 이미지'; pic.appendChild(im);
+      const x = el('button', 'x', '×'); x.setAttribute('aria-label', '이미지 빼기'); x.onclick = e => { e.stopPropagation(); it.img = null; drawPic(); persist(); }; pic.appendChild(x);
+    } else pic.textContent = '참고 이미지 (눌러서 선택)';
+    pic.appendChild(fi);
+  };
+  pic.onclick = () => fi.click();
+  fi.onchange = async () => { const f = fi.files[0]; if (!f) return; const bmp = await createImageBitmap(f); const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height; cv.getContext('2d').drawImage(bmp, 0, 0); it.img = { base64: cv.toDataURL('image/png').split(',')[1], w: cv.width, h: cv.height }; drawPic(); persist(); };
+  drawPic();
+  const body = el('div');
+  const ih = el('div', 'ihead'); const nm = document.createElement('input'); nm.value = it.shortName || ''; nm.setAttribute('aria-label', '시트 이름');
+  nm.oninput = () => { it.shortName = nm.value; persist(); };
+  const del = el('button', '', '삭제'); del.onclick = () => { pi.items.splice(iidx, 1); render(); persist(); };
+  ih.append(nm, del); body.appendChild(ih);
+  const g = el('div', 'grid'); MAIN.forEach(k => g.appendChild(field(it, k, ITF.find(f => f[0] === k)[1], renderBars))); body.appendChild(g);
+  const fl = el('div', 'flags'); fl.append(check(it, 'colorInjection', '색사출'), check(it, 'tubeCoating', '튜브 코팅'), check(it, 'capCoating', '캡 코팅')); body.appendChild(fl);
+  const bar = el('div', 'bar'), lg = el('div', 'legend'); bar.dataset.k = ''; body.append(bar, lg); it._bar = bar; it._lg = lg;
+  const det = el('details'); det.appendChild(el('summary', '', '세부 사양'));
+  const g2 = el('div', 'grid'); ITF.filter(f => !MAIN.includes(f[0])).forEach(([k, lb]) => g2.appendChild(field(it, k, lb))); det.appendChild(g2); body.appendChild(det);
+  c.append(pic, body); return c;
+}
+
+function renderBars() {
+  st.pis.forEach(pi => pi.items.forEach(it => {
+    if (!it._bar) return;
+    const s = QuoteGen.split(it, rules), tot = Number(it.unitPrice) || 0;
+    const parts = [['맨사출', s.base, 'var(--c1)'], ['색사출', s.color, 'var(--c2)'], ['인쇄', s.print, 'var(--c3)'], ['코팅', s.tubeCoat + s.capCoat, 'var(--c4)']];
+    it._bar.textContent = ''; it._lg.textContent = '';
+    parts.forEach(([n, v, col]) => {
+      if (tot > 0 && v > 0) { const b = el('span'); b.style.width = (v / tot * 100) + '%'; b.style.background = col; b.title = n; it._bar.appendChild(b); }
+      const sp = el('span', n === '맨사출' && v < 0 ? 'neg' : ''); const i = el('i'); i.style.background = col; sp.append(i, document.createTextNode(`${n} ${fmt(v)}`)); it._lg.appendChild(sp);
+    });
+    it._lg.appendChild(el('span', '', `= 합계 ${fmt(tot)}元`));
+    if (s.base < 0) it._lg.appendChild(el('span', 'neg', '맨사출이 0보다 작습니다. 체크 항목이나 단가를 확인하세요.'));
+  }));
+}
+
+function entries() { return st.pis.flatMap(pi => pi.items.map(item => ({ pi, item, img: item.img }))); }
+function refresh() {
+  const n = entries().length;
+  $('read').disabled = !st.files.length || !sample;
+  $('dmsg').textContent = `품목 ${n}개`;
+  $('dlAll').disabled = $('dlEach').disabled = $('toDrive').disabled = !n || !tplJson;
+}
+let pt; function persist() { clearTimeout(pt); pt = setTimeout(() => save(DK, st.pis.map(p => Object.assign({}, p, { items: p.items.map(({ _bar, _lg, ...r }) => r) }))), 400); }
+{ const d = load(DK); if (Array.isArray(d) && d.length) { st.pis = d; render(); } }
+
+/* ---------- 받기 ---------- */
+const clean = s => String(s || '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, '_').slice(0, 60);
+const stamp = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
+async function saveFile(filename, data) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename;
+  document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 60000);
+  $('dmsg').textContent = filename + ' 받기';
+}
+const b64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+$('folder').value = (load('qg_folder').url || '');
+$('folder').oninput = () => save('qg_folder', { url: $('folder').value.trim() });
+$('toDrive').onclick = async () => {
+  const es = entries(), items = [];
+  $('toDrive').disabled = true;
+  try {
+    for (let i = 0; i < es.length; i++) {
+      $('dmsg').textContent = `만드는 중… ${i + 1}/${es.length}`;
+      const r = await QuoteGen.build(ExcelJS, tplJson, [es[i]], rules);
+      items.push({ name: `${String(i + 1).padStart(2, '0')}_${clean(es[i].item.shortName || es[i].item.description)}.xlsx`, b64: b64(r.buffer) });
+    }
+    const all = await QuoteGen.build(ExcelJS, tplJson, es, rules);
+    items.push({ name: `견적서_통합_${piLabel()}.xlsx`, b64: b64(all.buffer) });
+    $('dmsg').textContent = '드라이브에 저장하는 중…';
+    const url = await gas('saveToDrive', { subfolder: `견적서_${piLabel()}`, items }, $('folder').value.trim());
+    $('dmsg').textContent = '';
+    const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '드라이브에 저장했습니다 · 폴더 열기';
+    $('dmsg').appendChild(a);
+  } catch (e) { $('dmsg').textContent = '드라이브 저장 실패: ' + e.message; }
+  $('toDrive').disabled = false;
+};
+function piLabel() { return clean([...new Set(st.pis.map(p => p.piNo).filter(Boolean))].join('_')) || stamp(); }
+$('dlAll').onclick = async () => {
+  $('dmsg').textContent = '만드는 중…';
+  const r = await QuoteGen.build(ExcelJS, tplJson, entries(), rules);
+  await saveFile(`견적서_통합_${piLabel()}.xlsx`, new Blob([r.buffer]));
+};
+$('dlEach').onclick = async () => {
+  const es = entries(), zip = new JSZip();
+  for (let i = 0; i < es.length; i++) {
+    $('dmsg').textContent = `만드는 중… ${i + 1}/${es.length}`;
+    const r = await QuoteGen.build(ExcelJS, tplJson, [es[i]], rules);
+    zip.file(`${String(i + 1).padStart(2, '0')}_${clean(es[i].item.shortName || es[i].item.description)}.xlsx`, r.buffer);
+  }
+  const all = await QuoteGen.build(ExcelJS, tplJson, es, rules);
+  zip.file(`견적서_통합_${piLabel()}.xlsx`, all.buffer);
+  await saveFile(`견적서_품목별_${piLabel()}.zip`, await zip.generateAsync({ type: 'blob' }));
+};
+document.addEventListener('paste', e => {
+  const f = [...(e.clipboardData?.files || [])]; if (f.length && !e.target.closest('input')) { addFiles(f); }
+});
+refresh();
+}
+</script>
+</body></html>
