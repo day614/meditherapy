@@ -79,3 +79,25 @@ function saveToDrive(files, folderUrl) {
   });
   return sub.getUrl();
 }
+
+/** 스크립트 소유자(배포한 사람)인지 확인 */
+function isOwner_() {
+  var me = Session.getActiveUser().getEmail();
+  try { return DriveApp.getFileById(ScriptApp.getScriptId()).getOwner().getEmail() === me; } catch (e) { return false; }
+}
+
+/** 화면이 처음 열릴 때: API 키가 있는지, 지금 사용자가 관리자인지 */
+function getStatus() {
+  checkUser_();
+  return { hasKey: !!PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY'), isOwner: isOwner_() };
+}
+
+/** 관리자만: 화면에서 API 키를 저장 (키는 스크립트 속성에만 보관) */
+function setKey(key) {
+  checkUser_();
+  if (!isOwner_()) throw new Error('관리자만 설정할 수 있습니다.');
+  key = String(key || '').trim();
+  if (!/^sk-ant-/.test(key)) throw new Error('Claude API 키 형식(sk-ant-…)이 아닙니다.');
+  PropertiesService.getScriptProperties().setProperty('ANTHROPIC_API_KEY', key);
+  return true;
+}

@@ -83,6 +83,11 @@ details{margin:6px 0}summary{cursor:pointer;color:var(--mut);font-size:14px;padd
    <p class="note">맨사출 = PI 단가 − (색사출 + 인쇄 × 도수 + 코팅 × 건수). 튜브 바니쉬와 캡 스프레이 코팅은 각각 1건으로 칩니다. 기준은 이 브라우저에 저장됩니다.</p>
   </section>
  </div>
+ <section class="panel" id="keyPanel" hidden style="margin-top:16px">
+  <h2>관리자 설정: Claude API 키</h2>
+  <div class="row"><input id="keyIn" type="password" autocomplete="off" placeholder="sk-ant-…" style="max-width:420px" aria-label="Claude API 키"><button class="pri" id="keySave">저장</button></div>
+  <p class="note">키는 구글 서버(스크립트 속성)에만 저장되고 팀원 화면에는 나오지 않습니다. 이 칸은 배포한 관리자에게만 보입니다.</p>
+ </section>
  <div id="list"><div class="empty" id="empty">PI를 올리고 "AI로 읽기"를 누르면 여기에 품목이 나옵니다. 읽은 값은 모두 고칠 수 있습니다.</div></div>
 </main>
 <div class="dock"><span class="msg" id="dmsg">품목 0개</span><input id="folder" placeholder="저장할 드라이브 폴더 링크 (비우면 내 드라이브/견적서 변환기)" aria-label="드라이브 폴더 링크" style="max-width:340px"><button id="toDrive" disabled>드라이브에 저장</button><button id="dlAll" disabled>통합본 받기 (.xlsx)</button><button class="pri" id="dlEach" disabled>품목별 받기 (.zip)</button></div>
@@ -310,6 +315,15 @@ async function saveFile(filename, data) {
 }
 const b64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 $('folder').value = (load('qg_folder').url || '');
+gas('getStatus').then(st => {
+  if (st.hasKey) return;
+  if (st.isOwner) $('keyPanel').hidden = false;
+  else status('AI 읽기는 관리자가 설정하면 켜집니다. 지금은 "직접 입력"으로 쓸 수 있습니다.');
+}).catch(e => status(e.message, true));
+$('keySave').onclick = async () => {
+  try { await gas('setKey', $('keyIn').value); $('keyIn').value = ''; $('keyPanel').hidden = true; status('API 키를 저장했습니다. 이제 AI로 읽기를 쓸 수 있습니다.'); }
+  catch (e) { status(e.message, true); }
+};
 $('folder').oninput = () => save('qg_folder', { url: $('folder').value.trim() });
 $('toDrive').onclick = async () => {
   const es = entries(), items = [];
