@@ -34,3 +34,9 @@ Claude API 키는 구글 서버(스크립트 속성)에만 있고 팀원 화면�
   (echo '<script>'; cat ../quote-converter/gen.js; echo '</script>') > Gen.html
   (printf '<script>var TPL_B64="'; base64 -w0 ../quote-converter/template.xlsx; printf '";</script>\n') > Tpl.html
   ```
+
+## 현재 배포 (2026-12-07)
+- 독립 Apps Script 프로젝트 「견적서 변환기 (메디테라피)」 — 발주 실행판과 별개
+- Script ID: `1b2JGEg7SVyk2iBO_QwPXANl-KRoIMfg2OjHf1yL30hgBBr9KItlRaAb_`
+- 웹앱 배포 ID: `AKfycbxG0Al1xsyPO4_6CYlIsOis0GUhobrM5qVb6lSQF7jIVfJEtG1iZx5uhGW6Wm-d3cXu` (v1)
+- 코드 수정 후 같은 주소로 갱신: `clasp push -f && clasp create-deployment -i <배포 ID>`
