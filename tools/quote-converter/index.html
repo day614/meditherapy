@@ -9,7 +9,7 @@
    COLOUR and TYPE: 양식의 남색 #1F3864, 입력칸 노랑 #FFF8E1, 강조 #E8A317 · Noto Sans KR
    LAYOUT: 상단 업로드+규칙, 아래 PI별 품목 카드, 하단 고정 받기 바 */
 :root{color-scheme:light dark;--bg:light-dark(#f6f7fa,#0e1524);--card:light-dark(#fff,#16203a);--ink:light-dark(#18202e,#e8ecf4);--mut:light-dark(#5d6677,#9aa5bb);--navy:#1F3864;--line:light-dark(#dde2ea,#2a3654);--in:light-dark(#FFF8E1,#2a2a1c);--acc:#E8A317;--bad:#c62828;
---c1:#1F3864;--c2:#4f7cc2;--c3:#E8A317;--c4:#7aa874}
+--c1:#1F3864;--c2:#4f7cc2;--c3:#E8A317;--c4:#7aa874;--c5:#9b8ec4;--c6:#c47a5a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
@@ -36,7 +36,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 label.f{display:flex;flex-direction:column;font-size:12.5px;color:var(--mut);gap:3px}
 input,select{font:inherit;font-size:15px;color:var(--ink);background:var(--in);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-height:38px;width:100%}
 input[type=checkbox]{width:18px;height:18px;min-height:auto;accent-color:var(--navy)}
-.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 .pi{margin-top:22px}
 .pihead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline;border-bottom:2px solid var(--navy);padding-bottom:6px;margin-bottom:10px}
@@ -79,8 +79,10 @@ details{margin:6px 0}summary{cursor:pointer;color:var(--mut);font-size:14px;padd
     <label class="f">인쇄 (도당)<input id="r_print" type="number" step="0.001" inputmode="decimal"></label>
     <label class="f">색사출<input id="r_color" type="number" step="0.001" inputmode="decimal"></label>
     <label class="f">코팅 (건당)<input id="r_coat" type="number" step="0.001" inputmode="decimal"></label>
+    <label class="f">증착 (건당)<input id="r_metal" type="number" step="0.001" inputmode="decimal"></label>
+    <label class="f">박 (건당)<input id="r_foil" type="number" step="0.001" inputmode="decimal"></label>
    </div>
-   <p class="note">맨사출 = PI 단가 − (색사출 + 인쇄 × 도수 + 코팅 × 건수). 튜브 바니쉬와 캡 스프레이 코팅은 각각 1건으로 칩니다. 기준은 이 브라우저에 저장됩니다.</p>
+   <p class="note">맨사출 = PI 단가 − (색사출 + 인쇄 × 도수 + 코팅 × 건수 + 증착 × 건수 + 박 × 건수). 튜브 바니쉬와 캡 스프레이 코팅은 각각 1건으로 칩니다. 기준은 이 브라우저에 저장됩니다.</p>
   </section>
  </div>
  <div id="list"><div class="empty" id="empty">PI를 올리고 "AI로 읽기"를 누르면 여기에 품목이 나옵니다. 읽은 값은 모두 고칠 수 있습니다.</div></div>
@@ -98,11 +100,11 @@ const $ = id => document.getElementById(id);
 const st = { pis: [], files: [] };
 let tplJson = null, sample = null, downloads = null;
 const RK = 'qg_rules', DK = 'qg_draft';
-const rules = Object.assign({ printPerColor: 0.06, colorInjection: 0.06, coating: 0.5 }, load(RK));
+const rules = Object.assign({ printPerColor: 0.06, colorInjection: 0.06, coating: 0.5, metallizing: 0.3, hotStamp: 0.2 }, load(RK));
 function load(k) { try { return JSON.parse(localStorage.getItem(k) || 'null') || {}; } catch (e) { return {}; } }
 function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-$('r_print').value = rules.printPerColor; $('r_color').value = rules.colorInjection; $('r_coat').value = rules.coating;
-[['r_print', 'printPerColor'], ['r_color', 'colorInjection'], ['r_coat', 'coating']].forEach(([id, k]) =>
+$('r_print').value = rules.printPerColor; $('r_color').value = rules.colorInjection; $('r_coat').value = rules.coating; $('r_metal').value = rules.metallizing; $('r_foil').value = rules.hotStamp;
+[['r_print', 'printPerColor'], ['r_color', 'colorInjection'], ['r_coat', 'coating'], ['r_metal', 'metallizing'], ['r_foil', 'hotStamp']].forEach(([id, k]) =>
   $(id).addEventListener('input', e => { rules[k] = Number(e.target.value) || 0; save(RK, rules); renderBars(); }));
 
 const status = (t, err) => { $('status').textContent = t; $('status').className = 'status' + (err ? ' err' : ''); };
@@ -166,13 +168,15 @@ function crop(cv, box) {
 
 const PROMPT = `You read a supplier's Proforma Invoice (PI) for cosmetic tubes/containers and return JSON only, no prose, no code fence.
 Return: {"piNo":"","date":"YYYY-MM-DD","validity":"","supplier":"","contact":"","email":"","tel":"","address":"","payment":"","incoterm":"","sampleLT":"","productionLT":"","total":0,"items":[ITEM]}
-ITEM = {"shortName":"short Korean label e.g. 'D30 숏플립 30ml'","description":"Korean / Chinese product name e.g. 'D30 숏 플립탑캡 튜브 / D30 短翻盖软管'","capacity":"30ML","diameter":30,"length":90,"tubeMaterial":"5층 PE+EVOH","capMaterial":"PP","tubeColor":"유색 (Colored)","capColor":"유광 유색","varnish":"유광|무광|''","printing":"Korean e.g. '실크 2도'","printColors":2,"modelNo":"","capSpec":"","qty":10000,"unitPrice":0.941,"remark":"Korean e.g. '오픈엔드 + 호일 실링'","colorInjection":true,"colorInjectionNote":"","tubeCoating":true,"capCoating":false,"capCoatingNote":"","page":0,"pictureBox":[x0,y0,x1,y1]}
+ITEM = {"shortName":"short Korean label e.g. 'D30 숏플립 30ml'","description":"Korean / Chinese product name e.g. 'D30 숏 플립탑캡 튜브 / D30 短翻盖软管'","capacity":"30ML","diameter":30,"length":90,"tubeMaterial":"5층 PE+EVOH","capMaterial":"PP","tubeColor":"유색 (Colored)","capColor":"유광 유색","varnish":"유광|무광|''","printing":"Korean e.g. '실크 2도'","printColors":2,"modelNo":"","capSpec":"","qty":10000,"unitPrice":0.941,"remark":"Korean e.g. '오픈엔드 + 호일 실링'","colorInjection":true,"colorInjectionNote":"","tubeCoating":true,"capCoating":false,"capCoatingNote":"","metallizing":0,"metallizingNote":"","hotStamp":0,"hotStampNote":"","page":0,"pictureBox":[x0,y0,x1,y1]}
 Rules:
 - Write Korean for descriptive fields; keep numbers as numbers; payment/incoterm/LT in Korean with Chinese after ' / ' when helpful (e.g. "선금 50% + 선적 전 잔금 50% / 50%定金，出货前付50%尾款", "FOB Shenzhen / 深圳FOB").
 - printColors = total number of print colours across all methods (e.g. "3C silk screen + 1C gradient offset" = 4).
 - colorInjection = true when the cap or another injected part (rod, etc.) is coloured by injection ("Colored cap", "pink cap", "pink rod"). A cap coloured by spray does NOT count, but a coloured rod still does. Count it once. Put what is coloured in colorInjectionNote (e.g. "유광 유색 캡 색사출", "핑크 로드 색사출").
 - tubeCoating = true when the tube/sleeve has a varnish (glossy or matte).
 - capCoating = true when the cap is sprayed or coated (e.g. "Outsourced spray matte pink cap"); describe it in capCoatingNote (e.g. "캡 외주 무광 핑크 스프레이 코팅").
+- metallizing = number of separate vacuum-metallized (UV/真空电镀, "electroplating", "metallized") parts or surfaces, e.g. a metallized cap = 1, metallized cap + shoulder = 2; 0 if none. Describe in metallizingNote (e.g. "캡 실버 증착").
+- hotStamp = number of hot-stamping (烫金/烫银, "hot stamping", "foil") applications, e.g. gold foil on front = 1, on cap and tube = 2; 0 if none. Describe in hotStampNote (e.g. "전면 금박"). Hot stamping is NOT counted in printColors.
 - validity: e.g. "PI 기준 1개월 / 报价有效期一个月" if the PI says valid one month.
 - page = 0-based index of the page image showing that item; pictureBox = the item's reference picture cell (Ref. Picture column) on that page, as integers 0-1000 relative to page width/height. Use [] if none.
 - Empty string for anything not on the PI. Do not invent values.`;
@@ -207,13 +211,13 @@ $('read').onclick = async () => {
 };
 
 $('addPi').onclick = () => { st.pis.push({ piNo: '', supplier: '', items: [blank()] }); render(); };
-const blank = () => ({ shortName: '새 품목', qty: 10000, unitPrice: 0, printColors: 0, colorInjection: false, tubeCoating: false, capCoating: false });
+const blank = () => ({ shortName: '새 품목', qty: 10000, unitPrice: 0, printColors: 0, colorInjection: false, tubeCoating: false, capCoating: false, metallizing: 0, hotStamp: 0 });
 
 /* ---------- 화면 ---------- */
 const PIF = [['piNo', 'PI 번호'], ['date', '견적일 (YYYY-MM-DD)'], ['validity', '유효기간'], ['supplier', '협력사명'], ['contact', '담당자'], ['email', '이메일'], ['tel', '전화'], ['address', '주소'], ['payment', '결제 조건'], ['incoterm', '납품 조건'], ['sampleLT', '샘플 LT'], ['productionLT', '생산 LT'], ['total', 'PI 총액 (元)']];
-const ITF = [['description', '제품명'], ['capacity', '용량'], ['diameter', '직경 (mm)'], ['length', '길이 (mm)'], ['modelNo', '모델 번호'], ['qty', '수량'], ['unitPrice', 'PI 단가 (元)'], ['printing', '인쇄 사양'], ['printColors', '인쇄 도수'], ['varnish', '바니쉬'], ['tubeMaterial', '튜브 재질'], ['tubeColor', '튜브 색상'], ['capMaterial', '캡 재질'], ['capColor', '캡 색상'], ['capSpec', '캡 사양'], ['remark', '비고'], ['colorInjectionNote', '색사출 내용'], ['capCoatingNote', '캡 코팅 내용']];
-const MAIN = ['description', 'capacity', 'qty', 'unitPrice', 'printColors', 'varnish'];
-const NUM = ['diameter', 'length', 'qty', 'unitPrice', 'printColors', 'total'];
+const ITF = [['description', '제품명'], ['capacity', '용량'], ['diameter', '직경 (mm)'], ['length', '길이 (mm)'], ['modelNo', '모델 번호'], ['qty', '수량'], ['unitPrice', 'PI 단가 (元)'], ['printing', '인쇄 사양'], ['printColors', '인쇄 도수'], ['varnish', '바니쉬'], ['tubeMaterial', '튜브 재질'], ['tubeColor', '튜브 색상'], ['capMaterial', '캡 재질'], ['capColor', '캡 색상'], ['capSpec', '캡 사양'], ['remark', '비고'], ['colorInjectionNote', '색사출 내용'], ['capCoatingNote', '캡 코팅 내용'], ['metallizing', '증착 건수'], ['metallizingNote', '증착 내용'], ['hotStamp', '박 건수'], ['hotStampNote', '박 내용']];
+const MAIN = ['description', 'capacity', 'qty', 'unitPrice', 'printColors', 'varnish', 'metallizing', 'hotStamp'];
+const NUM = ['diameter', 'length', 'qty', 'unitPrice', 'printColors', 'metallizing', 'hotStamp', 'total'];
 
 function field(obj, k, label, onChange) {
   const l = document.createElement('label'); l.className = 'f'; l.textContent = label;
@@ -276,7 +280,7 @@ function renderBars() {
   st.pis.forEach(pi => pi.items.forEach(it => {
     if (!it._bar) return;
     const s = QuoteGen.split(it, rules), tot = Number(it.unitPrice) || 0;
-    const parts = [['맨사출', s.base, 'var(--c1)'], ['색사출', s.color, 'var(--c2)'], ['인쇄', s.print, 'var(--c3)'], ['코팅', s.tubeCoat + s.capCoat, 'var(--c4)']];
+    const parts = [['맨사출', s.base, 'var(--c1)'], ['색사출', s.color, 'var(--c2)'], ['인쇄', s.print, 'var(--c3)'], ['코팅', s.tubeCoat + s.capCoat, 'var(--c4)'], ['증착', s.metal, 'var(--c5)'], ['박', s.foil, 'var(--c6)']];
     it._bar.textContent = ''; it._lg.textContent = '';
     parts.forEach(([n, v, col]) => {
       if (tot > 0 && v > 0) { const b = el('span'); b.style.width = (v / tot * 100) + '%'; b.style.background = col; b.title = n; it._bar.appendChild(b); }

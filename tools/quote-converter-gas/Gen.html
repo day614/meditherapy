@@ -10,8 +10,10 @@
     const print = r3(rules.printPerColor * (Number(it.printColors) || 0));
     const tubeCoat = it.tubeCoating ? rules.coating : 0;
     const capCoat = it.capCoating ? rules.coating : 0;
-    const base = r3((Number(it.unitPrice) || 0) - color - print - tubeCoat - capCoat);
-    return { base, color, print, tubeCoat, capCoat };
+    const metal = r3((rules.metallizing || 0) * (Number(it.metallizing) || 0));
+    const foil = r3((rules.hotStamp || 0) * (Number(it.hotStamp) || 0));
+    const base = r3((Number(it.unitPrice) || 0) - color - print - tubeCoat - capCoat - metal - foil);
+    return { base, color, print, tubeCoat, capCoat, metal, foil };
   }
 
   function sheetName(it, i) {
@@ -64,12 +66,17 @@
     set('D28', it.tubeCoating ? '튜브 ' + (it.varnish || '') + ' 바니쉬 코팅' : NA);
     set('F28', it.tubeCoating ? rules.coating : null);
     set('G28', it.tubeCoating ? '코팅 ' + rules.coating + '元 기준' : null);
-    set('D29', NA); set('F29', null); set('G29', null);
-    set('D30', NA); set('F30', null); set('G30', null);
+    const nm = Number(it.metallizing) || 0, nf = Number(it.hotStamp) || 0;
+    set('D29', nm ? (it.metallizingNote || '증착') + (nm > 1 ? '\n= ' + nm + '건' : '') : NA);
+    ws.getCell('F29').value = nm ? { formula: rules.metallizing + '*' + nm, result: s.metal } : null;
+    set('G29', nm ? '증착 ' + rules.metallizing + '元/건' + (nm > 1 ? ' × ' + nm + '건' : '') : null);
+    set('D30', nf ? (it.hotStampNote || '박 가공') + (nf > 1 ? '\n= ' + nf + '건' : '') : NA);
+    ws.getCell('F30').value = nf ? { formula: rules.hotStamp + '*' + nf, result: s.foil } : null;
+    set('G30', nf ? '박 ' + rules.hotStamp + '元/건' + (nf > 1 ? ' × ' + nf + '건' : '') : null);
     set('D31', it.capCoating ? (it.capCoatingNote || '캡 스프레이 코팅') : NA);
     set('F31', it.capCoating ? rules.coating : null);
     set('G31', it.capCoating ? '코팅 ' + rules.coating + '元 기준' : null);
-    ['F24', 'F25', 'F27', 'F28', 'F31', 'F32', 'D38'].forEach(a => fmt(ws.getCell(a), '0.000" 元"'));
+    ['F24', 'F25', 'F27', 'F28', 'F29', 'F30', 'F31', 'F32', 'D38'].forEach(a => fmt(ws.getCell(a), '0.000" 元"'));
     ws.getCell('D38').value = { formula: 'F32', result: Number(it.unitPrice) || 0 };
     ['D39', 'D40', 'D41'].forEach(a => set(a, null));
 
