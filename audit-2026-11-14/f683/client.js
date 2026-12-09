@@ -8,13 +8,16 @@
   function vevMe() { return String(DATA && DATA.me || "").split("@")[0]; }
   function vevToday() { var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }
   function vevBom(k) { var bs = VEV.tpl && VEV.tpl.boms || []; for (var i = 0; i < bs.length; i++) if (bs[i].k === k) return bs[i]; return null; }
+  /** 평가에 쓰는 문항 — 옛 양식 평가표에서 가져온 평가는 그 파일의 문항(rec.items · 보기 · 필수가 지금과 다름)으로 채점 */
+  function vevB(rec) { var b = vevBom(rec && rec.bom); if (!b || !rec.items || !rec.items.length) return b; return { k: b.k, title: b.title, desc: b.desc, items: rec.items }; }
   function vevPts(it, a) {
     if (a === undefined || a === null || a === "") return null;
     if (it.t === "yn") return a === "예" ? 2 : a === "아니오" ? 0 : null;
+    if (String(a) === "0") return 0;      // 원본 엑셀에 0 이라 적힌 답 — 엑셀 수식처럼 0점(응답으로 셈)
     var n = parseInt(a, 10); return n >= 1 && n <= 5 ? VEV_PTS[n - 1] : null;
   }
   function vevCalc(rec) {
-    var b = vevBom(rec && rec.bom), out = { score: 0, ans: 0, total: 0, reqMiss: 0, grade: "", verdict: "", areas: [] };
+    var b = vevB(rec), out = { score: 0, ans: 0, total: 0, reqMiss: 0, grade: "", verdict: "", areas: [] };
     if (!b) return out;
     var A = {}; VEV_AREAS.forEach(function (x) { A[x[0]] = { k: x[0], label: x[1], n: 0, max: 0, got: 0 }; });
     b.items.forEach(function (it) {
@@ -78,15 +81,15 @@
   }
   function vevAnsCtl(it, o, ro) {
     var a = o && o.a || "";
-    if (ro) return esc(a ? (it.t === "yn" ? a : VEV_NUM[a - 1] + " " + (it.o[a - 1] || "")) : "");
+    if (ro) return esc(a ? (it.t === "yn" ? a : String(a) === "0" ? "0 (0점)" : VEV_NUM[a - 1] + " " + (it.o[a - 1] || "")) : "");
     var opts = '<option value="">— 고르기 —</option>';
     if (it.t === "yn") opts += '<option value="예"' + (a === "예" ? " selected" : "") + ">예 (2점)</option>" + '<option value="아니오"' + (a === "아니오" ? " selected" : "") + ">아니오 (0점)</option>";
-    else it.o.forEach(function (t, i) { var v = String(i + 1); opts += '<option value="' + v + '"' + (String(a) === v ? " selected" : "") + ">" + VEV_NUM[i] + " " + esc(t) + " (" + VEV_PTS[i] + "점)</option>"; });
+    else { if (String(a) === "0") opts += '<option value="0" selected>0 (원본 값 · 0점)</option>'; } if (it.t !== "yn") it.o.forEach(function (t, i) { var v = String(i + 1); opts += '<option value="' + v + '"' + (String(a) === v ? " selected" : "") + ">" + VEV_NUM[i] + " " + esc(t) + " (" + VEV_PTS[i] + "점)</option>"; });
     return '<select data-vva="' + it.no + '"' + (a === "" ? ' class="vevempty"' : "") + ">" + opts + "</select>";
   }
   function vevSumHtml() {
     var c = vevCalc(VEV.cur), gc = /^[SAB]$/.test(c.grade) ? "vevg-ok" : c.grade === "C" ? "vevg-c" : c.grade ? "vevg-no" : "";
-    var staffLeft = 0, b = vevBom(VEV.cur.bom);
+    var staffLeft = 0, b = vevB(VEV.cur);
     if (b) b.items.forEach(function (it) { var o = VEV.cur.a[it.no]; if (it.staff && vevPts(it, o && o.a) === null) staffLeft++; });
     return '<div class="vevcards"><div><span>총점</span><b>' + vevFmt(c.score) + "</b><i>/ 100</i></div><div><span>응답</span><b>" + c.ans + "</b><i>/ " + (c.total || 50) + "</i></div>" +
       '<div class="' + (c.reqMiss ? "vevbad" : "") + '"><span>필수 미충족</span><b>' + c.reqMiss + "</b></div>" +
@@ -96,7 +99,7 @@
       c.areas.map(function (x) { return '<td class="' + (x.low ? "vevlow" : "") + '">' + vevFmt(x.got) + " / " + x.max + (x.max ? " · " + Math.round(x.rate * 100) + "%" : "") + (x.low ? "<br><small>개선요청</small>" : "") + "</td>"; }).join("") + "</tr></table>";
   }
   function vevDrawEdit(box) {
-    var ro = vevRo(), R = VEV.cur, b = vevBom(R.bom), bs = VEV.tpl && VEV.tpl.boms || [];
+    var ro = vevRo(), R = VEV.cur, b = vevB(R), bs = VEV.tpl && VEV.tpl.boms || [];
     var sc = window.scrollY;
     var bomSel = '<select id="vev-bom"' + (ro ? " disabled" : "") + '><option value="">— 평가표(BOM) 고르기 —</option>' + bs.map(function (x) { return '<option value="' + esc(x.k) + '"' + (x.k === R.bom ? " selected" : "") + ">" + esc(x.k) + "</option>"; }).join("") + "</select>";
     var rows = "";
@@ -104,14 +107,15 @@
       var o = R.a[it.no] || {}, p = vevPts(it, o.a), f = VEV.filter;
       if (f === "staff" && !it.staff) return;
       if (f === "empty" && p !== null) return;
-      var tag = it.staff ? '<span class="vevtag vevtag-s" title="설문지에 없는 문항 — 담당자가 판단해 입력">담당자 평가</span>' : o.s === "f" ? '<span class="vevtag vevtag-f" title="올린 설문지에서 가져온 답">설문</span>' : "";
+      var oldT = R.old && R.old.indexOf(it.no) > -1 ? '<span class="vevtag vevtag-o" title="이 평가를 가져온 엑셀(옛 양식)의 문항 — 지금 평가표와 질문 · 보기 · 필수가 다름">옛 양식</span>' : "";
+      var tag = oldT + (it.staff ? '<span class="vevtag vevtag-s" title="설문지에 없는 문항 — 담당자가 판단해 입력">담당자 평가</span>' : o.s === "f" ? '<span class="vevtag vevtag-f" title="올린 설문지에서 가져온 답">설문</span>' : o.s === "x" ? '<span class="vevtag vevtag-f" title="가져온 평가표 엑셀의 답">평가표</span>' : "");
       rows += '<tr class="' + (it.staff ? "vevstaff" : "") + '" data-vvno="' + it.no + '"><td class="num">' + it.no + '</td><td class="vevar" title="' + esc(it.area) + '">' + esc(String(it.area).charAt(0)) + "</td>" +
         '<td class="vevq"><div>' + esc(it.q) + " " + tag + "</div>" + (it.ev ? '<div class="vevev">증빙: ' + esc(it.ev) + "</div>" : "") + (o.ref ? '<div class="vevref">' + esc(o.ref) + "</div>" : "") + "</td>" +
         "<td>" + (it.req ? '<span class="vevreq">필수</span>' : "") + "</td><td class=\"vevans\">" + vevAnsCtl(it, o, ro) + '</td><td class="num vevpt' + (it.req && p === 0 ? " vevbad" : "") + '" data-vvpt="' + it.no + '">' + (p === null ? "" : vevFmt(p)) + "</td>" +
         '<td class="vevmemo">' + (ro ? esc(o.m || "") : '<textarea rows="1" data-vvm="' + it.no + '" placeholder="근거 · 메모">' + esc(o.m || "") + "</textarea>") + "</td></tr>";
     });
     var c = vevCalc(R);
-    box.innerHTML = '<div class="phead"><div class="phtx"><h1>협력사 진입평가 — ' + esc(R.v || "새 평가") + "</h1><p>" + (R.id ? esc(R.id) + " · 마지막 저장 " + esc(R.by || "") + " " + esc(String(R.at || "").slice(0, 16)) : "아직 저장 안 함") + (R.file ? " · 올린 파일 " + esc(R.file) : "") + "</p></div></div>" +
+    box.innerHTML = '<div class="phead"><div class="phtx"><h1>협력사 진입평가 — ' + esc(R.v || "새 평가") + "</h1><p>" + (R.id ? esc(R.id) + " · 마지막 저장 " + esc(R.by || "") + " " + esc(String(R.at || "").slice(0, 16)) : "아직 저장 안 함") + (R.file ? " · 올린 파일 " + esc(R.file) : "") + (R.old && R.old.length ? ' · <b class="vevoldn">옛 양식 평가표 — 문항 ' + R.old.length + "개(No " + R.old.join(", ") + ")는 그 파일의 질문 · 보기 · 필수로 채점</b>" : "") + "</p></div></div>" +
       '<div class="svbar vevbar"><button type="button" class="btn btn-sm" id="vev-back">← 목록</button>' +
       (ro ? "" : '<label class="btn btn-sm vevup">설문지 올리기<input type="file" id="vev-file" accept=".xlsx,.xlsm" hidden></label><button type="button" class="btn btn-sm btn-solid" id="vev-save">' + (VEV.dirty ? "저장 *" : "저장") + "</button>" + (R.id ? '<button type="button" class="btn btn-sm" id="vev-saveas" title="이 내용을 새 평가로 저장(재평가 등)">다른 평가로 저장</button>' : "")) +
       '<button type="button" class="btn btn-sm" id="vev-xl"' + (b ? "" : " disabled") + '>엑셀 받기</button>' +
@@ -119,7 +123,8 @@
       '<div class="vevinfo"><label>업체명 <input type="text" id="vev-v" value="' + esc(R.v) + '" maxlength="60"' + (ro ? " disabled" : "") + '></label><label>평가표 ' + bomSel + '</label><label>평가일 <input type="date" id="vev-date" value="' + esc(R.date) + '"' + (ro ? " disabled" : "") + '></label><label>평가자 <input type="text" id="vev-who" value="' + esc(R.who) + '" maxlength="30"' + (ro ? " disabled" : "") + "></label></div>" +
       (b ? '<div id="vev-sum">' + vevSumHtml() + "</div>" +
         '<div class="vevwrap"><table class="vevt"><thead><tr><th>No</th><th>영역</th><th>평가 항목</th><th>필수</th><th>답변</th><th>점수</th><th>근거 · 메모</th></tr></thead><tbody>' + (rows || '<tr><td colspan="7" class="nghelp">해당 문항이 없습니다.</td></tr>') + "</tbody></table></div>" +
-        '<div class="vevop"><b>구매팀 평가의견</b>' + (ro ? "<div>" + esc(R.opinion || "") + "</div>" : '<textarea id="vev-op" rows="3" placeholder="종합 의견 · 개선 요청 사항">' + esc(R.opinion || "") + "</textarea>") + "</div>"
+        '<div class="vevop"><b>구매팀 평가의견</b>' + (ro ? '<div class="vevpre">' + esc(R.opinion || "") + "</div>" : '<textarea id="vev-op" rows="' + Math.min(14, Math.max(3, String(R.opinion || "").split("\n").length + 1)) + '" placeholder="종합 의견 · 개선 요청 사항">' + esc(R.opinion || "") + "</textarea>") + "</div>" +
+        (R.note ? '<div class="vevop"><b>엑셀 표 옆 메모 <small>(가져온 파일의 표 바깥 칸 — 비딩 비교 · 링크 등)</small></b>' + (ro ? '<div class="vevpre">' + esc(R.note) + "</div>" : '<textarea id="vev-note" rows="' + Math.min(10, String(R.note).split("\n").length + 1) + '">' + esc(R.note) + "</textarea>") + "</div>" : "")
         : '<p class="nghelp">평가표(BOM)를 고르면 문항이 나옵니다. 설문지를 올리면 시트 이름으로 자동으로 고릅니다.</p>');
     box.querySelectorAll(".vevmemo textarea").forEach(vevGrow);
     window.scrollTo(0, sc);
@@ -153,6 +158,7 @@
     var s = String(raw || "").trim(); if (!s) return "";
     if (t === "yn") { if (/^(예|yes|y|o|○|네)$/i.test(s)) return "예"; if (/^(아니오|아니요|no|n|x|×)$/i.test(s)) return "아니오"; return null; }
     var i = VEV_NUM.indexOf(s.charAt(0)); if (i > -1) return String(i + 1);
+    if (/^0(\.0+)?$/.test(s)) return "0";
     var m = s.match(/^([1-5])(\.0+)?(번)?$/); return m ? m[1] : null;
   }
   /** 시트 하나 → {name, bom, v, date, who, ans:{no:{raw,memo,q,type}}, n} 또는 null */
@@ -160,24 +166,40 @@
     var hr = 0;
     for (var r = 1; r <= 25 && !hr; r++) if (vevCell(ws, r, 1) === "No") hr = r;
     if (!hr) return null;
-    var ac = 0, mc = 0, tc = 0, qc = 0;
+    var ac = 0, mc = 0, tc = 0, qc = 0, rc = 0, ec = 0, oc = [];
     for (var c = 1; c <= 24; c++) {
       var h = vevCell(ws, hr, c).replace(/\s+/g, " "), h2 = vevCell(ws, hr + 1, c);
       if (!ac && h2 === "답변") ac = c;
       if (!mc && /상세|메모|근거/.test(h)) mc = c;
       if (!tc && h === "유형") tc = c;
       if (!qc && /^평가 항목/.test(h)) qc = c;
+      if (!rc && h === "필수") rc = c;
+      if (!ec && /확인 ?증빙/.test(h)) ec = c;
+      var oi = VEV_NUM.indexOf(h.charAt(0)); if (oi > -1 && !oc[oi]) oc[oi] = c;
     }
     if (!ac) for (c = 1; c <= 24 && !ac; c++) { var hh = vevCell(ws, hr, c); if (hh === "평가" || /^평가 ?답변/.test(hh)) ac = c; }
     if (!ac) return null;
-    var out = { name: ws.name, ans: {}, n: 0, v: "", date: "", who: "", title: vevCell(ws, 1, 1) };
+    var lastH = 0; for (c = 1; c <= 30; c++) if (vevCell(ws, hr, c) || vevCell(ws, hr + 1, c)) lastH = c;
+    var out = { name: ws.name, ans: {}, n: 0, v: "", date: "", who: "", title: vevCell(ws, 1, 1), defs: {}, evalForm: hr >= 10 };
     for (r = hr + 1; r <= hr + 90; r++) {
       var no = vevCell(ws, r, 1); if (!/^\d+$/.test(no)) continue;
       var raw = vevCell(ws, r, ac), memo = mc ? vevCell(ws, r, mc) : "";
+      if (out.evalForm && qc && tc && oc.length === 5) out.defs[+no] = { q: vevCell(ws, r, qc), type: vevCell(ws, r, tc), req: rc ? vevCell(ws, r, rc) : "", o: oc.map(function (cc) { return vevCell(ws, r, cc); }), ev: ec ? vevCell(ws, r, ec) : "" };
       if (raw === "" && memo === "") continue;
       out.ans[+no] = { raw: raw, memo: memo, q: qc ? vevCell(ws, r, qc) : "", type: tc ? vevCell(ws, r, tc) : "" };
       if (raw !== "") out.n++;
     }
+    // 구매팀 평가의견(표 아래) · 표 옆 칸에 적어 둔 메모(비딩 비교 · 링크 등 — 머리글 줄 마지막 칸 오른쪽)
+    out.opinion = ""; out.note = "";
+    var maxR = Math.min(ws.rowCount || 0, hr + 140), notes = [];
+    for (r = hr + 1; r <= maxR; r++) {
+      if (!out.opinion && /^구매팀/.test(vevCell(ws, r, 1))) { for (c = 2; c <= 14 && !out.opinion; c++) { var oc2 = vevCell(ws, r, c); if (oc2 && !/^구매팀/.test(oc2)) out.opinion = oc2; } }
+    }
+    for (r = 1; r <= maxR; r++) {
+      var cs = []; for (c = lastH + 1; c <= lastH + 12; c++) { var nv = vevCell(ws, r, c); if (/^-?\d+\.\d{5,}$/.test(nv)) nv = String(Math.round(+nv * 10000) / 10000); if (nv) cs.push(nv); }
+      if (cs.length) { var rn = vevCell(ws, r, 1); notes.push((/^\d+$/.test(rn) && r > hr ? "No " + rn : r + "행") + ": " + cs.join(" | ")); }
+    }
+    out.note = notes.join("\n");
     var after = function (lab, rr) {        // 이름표 오른쪽 첫 값(다음 이름표 전까지)
       for (var c2 = 1; c2 <= 14; c2++) if (vevCell(ws, rr, c2).replace(/\s/g, "") === lab) {
         for (var c3 = c2 + 1; c3 <= c2 + 4; c3++) { var x = vevCell(ws, rr, c3), xs = x.replace(/\s/g, ""); if (xs === lab) continue; if (/^(업체명|평가일|평가자|검토\/승인)$/.test(xs)) return ""; if (x) return x; }
@@ -198,15 +220,31 @@
   function vevApply(rec, P, fileName) {
     var b = vevBom(P.bom), n = 0, bad = [];
     rec.bom = P.bom; if (!rec.v && P.v) rec.v = P.v; if (P.date && !rec.date0) rec.date = P.date; if (P.who && !rec.who) rec.who = P.who;
-    rec.file = fileName + (P.name ? " · " + P.name : "");
+    rec.file = fileName + (P.name ? " · " + P.name : ""); rec.src = P.name || "";
+    if (P.opinion && !String(rec.opinion || "").trim()) rec.opinion = P.opinion;
+    if (P.note) rec.note = P.note;
+    // 평가표 형식 파일(업체별 사본)은 그 시트의 문항으로 채점 — 옛 판 사본은 보기 · 필수 · 질문이 지금 평가표와 다르다
+    rec.items = null; rec.old = [];
+    if (P.evalForm && Object.keys(P.defs).length) {
+      var nz = function (x) { return String(x || "").replace(/\s+/g, ""); }, its = [];
+      b.items.forEach(function (it) {
+        var d = P.defs[it.no]; if (!d) { its.push(it); return; }
+        var t = nz(d.type) === "예/아니오" ? "yn" : "sel", req = nz(d.req) === "필수" ? 1 : 0;
+        var same = nz(d.q) === nz(it.q) && t === it.t && req === it.req && (t === "yn" || d.o.every(function (x, i) { return nz(x) === nz(it.o[i]); }));
+        if (same) { its.push(it); return; }
+        rec.old.push(it.no);
+        its.push({ no: it.no, area: it.area, q: d.q, t: t, req: req, o: t === "yn" ? ["예", "", "", "", "아니오"] : d.o, ev: d.ev || it.ev, staff: it.staff ? 1 : 0 });
+      });
+      if (rec.old.length) { rec.items = its; b = vevB(rec); }
+    }
     b.items.forEach(function (it) {
       var x = P.ans[it.no]; if (!x) return;
       var o = rec.a[it.no] || (rec.a[it.no] = {}), na = vevNormAns(it.t, x.raw);
       delete o.ref;
       var fT = x.type ? (x.type.replace(/\s/g, "") === "예/아니오" ? "yn" : "sel") : "";
-      if (x.raw !== "" && fT && fT !== it.t) { o.ref = "파일 답: " + x.raw + " — 파일의 질문 「" + (x.q || "?") + "」 이 지금 평가표와 달라 넣지 않음(담당자 확인)"; bad.push(it.no); }
-      else if (x.raw !== "" && it.staff && it.sq) o.ref = "설문 답: " + x.raw + " — 설문 질문은 「" + it.sq + "」(평가표와 달라 담당자가 판단)";
-      else if (na) { o.a = na; o.s = "f"; n++; }
+      if (x.raw !== "" && fT && fT !== it.t && !rec.items) { o.ref = "파일 답: " + x.raw + " — 파일의 질문 「" + (x.q || "?") + "」 이 지금 평가표와 달라 넣지 않음(담당자 확인)"; bad.push(it.no); }
+      else if (x.raw !== "" && it.staff && it.sq && !P.evalForm) o.ref = "설문 답: " + x.raw + " — 설문 질문은 「" + it.sq + "」(평가표와 달라 담당자가 판단)";
+      else if (na) { o.a = na; o.s = P.evalForm ? "x" : "f"; n++; if (na === "0") o.ref = "원본 값 0 — 보기 번호(1~5)가 아니지만 엑셀 수식처럼 0점으로 셈(확인 필요)"; }
       else if (x.raw !== "") { o.ref = "파일 답 '" + x.raw + "' — " + (it.t === "yn" ? "예/아니오" : "보기 번호 1~5") + " 가 아니라 넣지 않음"; bad.push(it.no); }
       if (x.memo && !o.m) o.m = x.memo;
     });
@@ -232,15 +270,15 @@
   function vevTake(P, fname) {
     var R = VEV.cur;
     if (R && R.bom && R.bom !== P.bom && !confirm("지금 평가표는 '" + R.bom + "' 인데 올린 설문지는 '" + P.bom + "' 입니다.\n설문지 평가표로 바꿀까요? (다른 평가표의 답은 지워집니다)")) return;
-    if (R && R.bom && R.bom !== P.bom) R.a = {};
+    if (R && R.bom && R.bom !== P.bom) { R.a = {}; R.items = null; R.old = []; }
     if (!R) { R = vevNewRec(); }
     else {
-      var clash = 0; Object.keys(P.ans).forEach(function (no) { var o = R.a[no]; if (o && o.a && o.s !== "f" && P.ans[no].raw !== "") clash++; });
+      var clash = 0; Object.keys(P.ans).forEach(function (no) { var o = R.a[no]; if (o && o.a && o.s !== "f" && o.s !== "x" && P.ans[no].raw !== "") clash++; });
       if (clash && !confirm("이미 직접 고른 답 " + clash + "개를 설문지 값으로 바꿉니다. 계속할까요?")) return;
     }
     var res = vevApply(R, P, fname);
     VEV.cur = R; VEV.dirty = true; VEV.filter = ""; vevDraw();
-    var b = vevBom(R.bom), left = 0; b.items.forEach(function (it) { var o = R.a[it.no]; if (vevPts(it, o && o.a) === null) left++; });
+    var b = vevB(R), left = 0; b.items.forEach(function (it) { var o = R.a[it.no]; if (vevPts(it, o && o.a) === null) left++; });
     toast("설문지 답 " + res.n + "개를 넣었습니다" + (left ? " — 남은 " + left + "개(담당자 평가 포함)를 고르고 [저장]" : " — [저장] 을 누르세요") + (res.bad.length ? " · 형식 안 맞음 No " + res.bad.join(", ") : ""));
   }
   /** 여러 시트에 답이 있을 때(예: 평가표 파일에 업체별 사본) — 하나 열기 또는 여러 개 한꺼번에 저장 */
@@ -270,7 +308,7 @@
     busy(true);
     var next = function () {
       if (i >= S.length) { busy(false); toast(ok + "개 저장" + (fails.length ? " · 실패 " + fails.join(", ") : "")); vevOpen.at = 0; vevLoad(); return; }
-      var P = S[i++], R = vevNewRec(); R.v = P.v; vevApply(R, P, fname); R.v = P.v;
+      var P = S[i++], R = vevNewRec(); R.v = P.v; R.date = ""; R.who = ""; vevApply(R, P, fname); R.v = P.v;      // 여러 장 한꺼번에(이전 평가) — 평가일 · 평가자는 시트에 적힌 것만
       gsr().withSuccessHandler(function () { ok++; next(); }).withFailureHandler(function (e) { fails.push(P.name + "(" + (e && e.message || e) + ")"); next(); }).apiVevSave(vevPack(R));
     };
     next();
@@ -280,7 +318,7 @@
   function vevPack(R) {
     var c = vevCalc(R), a = {};
     Object.keys(R.a || {}).forEach(function (no) { var o = R.a[no]; if (o && (o.a || o.m || o.ref)) a[no] = { a: o.a || "", m: o.m || "", s: o.s || "", ref: o.ref || "" }; });
-    return { id: R.id || "", v: R.v, bom: R.bom, date: R.date, who: R.who, opinion: R.opinion || "", a: a, file: R.file || "", base: R.at || "",
+    return { id: R.id || "", v: R.v, bom: R.bom, date: R.date, who: R.who, opinion: R.opinion || "", a: a, file: R.file || "", note: R.note || "", base: R.at || "", items: R.items || null, old: R.old || [], src: R.src || "",
       score: c.ans ? vevFmt(c.score) : "", grade: c.grade, verdict: c.verdict, ans: c.ans + " / " + (c.total || 50) };
   }
   function vevSave(asNew) {
@@ -312,7 +350,7 @@
   /* ----- 엑셀 ----- */
   function vevXlsx(R) {
     vevLib(function () {
-      var b = vevBom(R.bom); if (!b) { toast("평가표를 찾지 못했습니다"); return; }
+      var b = vevB(R); if (!b) { toast("평가표를 찾지 못했습니다"); return; }
       var c = vevCalc(R), wb = new ExcelJS.Workbook(), ws = wb.addWorksheet(String(b.k).replace(/[\[\]:*?\/\\]/g, " ").slice(0, 31));
       var W = { A: 5, B: 16, C: 44, D: 9, E: 6, F: 17, G: 17.7, H: 17, I: 13, J: 13, K: 16, L: 9, M: 8, N: 34, O: 9 };
       Object.keys(W).forEach(function (k) { ws.getColumn(k).width = W[k]; });
@@ -351,7 +389,7 @@
         var pc = row.getCell(13); pc.value = { formula: 'IF(L' + r + '="","",IF($D' + r + '="예/아니오",IF(L' + r + '="예",2,0),IFERROR(CHOOSE(VALUE(L' + r + '),2,1.5,1,0.5,0),0)))', result: p === null ? "" : p }; pc.border = box; pc.alignment = { horizontal: "center", vertical: "middle" };
         if (it.req && p === 0) pc.font = { bold: true, color: { argb: "FFC00000" } };
         var mm = row.getCell(14); mm.value = [o.m || "", o.ref ? "[참고] " + o.ref : ""].filter(Boolean).join("\n") || null; mm.alignment = wrap; mm.border = box; mm.font = { size: 9 };
-        var src = row.getCell(15); src.value = it.staff ? "담당자" : o.s === "f" ? "설문지" : o.a ? "직접" : null; src.border = box; src.alignment = { horizontal: "center", vertical: "middle" }; src.font = { size: 9 };
+        var src = row.getCell(15); src.value = it.staff ? "담당자" : o.s === "f" ? "설문지" : o.s === "x" ? "평가표" : o.a ? "직접" : null; src.border = box; src.alignment = { horizontal: "center", vertical: "middle" }; src.font = { size: 9 };
         row.getCell(12).fill = fill(it.staff ? "FFFFE699" : "FFFFF2CC");
         if (it.staff) row.getCell(3).fill = fill("FFFFF2CC");
         if (p !== null) { var hit = it.t === "yn" ? (o.a === "예" ? 6 : 10) : 5 + (+o.a); row.getCell(hit).fill = fill("FFE2EFDA"); row.getCell(hit).font = { size: 9.5, bold: true }; }
@@ -359,6 +397,7 @@
       var r0 = last + 2;
       ws.mergeCells("A" + r0 + ":B" + r0); put("A" + r0, "구매팀 평가의견", { font: { bold: true }, alignment: wrap });
       ws.mergeCells("C" + r0 + ":N" + r0); put("C" + r0, R.opinion || "", { alignment: wrap, border: box }); ws.getRow(r0).height = Math.max(36, 15 * (String(R.opinion || "").split("\n").length + 1));
+      if (R.note) { r0 += 1; ws.mergeCells("A" + r0 + ":B" + r0); put("A" + r0, "표 옆 메모", { font: { bold: true }, alignment: wrap }); ws.mergeCells("C" + r0 + ":N" + r0); put("C" + r0, R.note, { alignment: wrap, border: box, font: { size: 9 } }); ws.getRow(r0).height = Math.max(30, 13 * (String(R.note).split("\n").length + 1)); }
       var r1 = r0 + 2;
       ws.mergeCells("A" + r1 + ":E" + r1); put("A" + r1, "영역별 득점", { font: { bold: true }, fill: fill("FFD9E1F2"), border: box }); put("F" + r1, "배점", { font: { bold: true }, fill: fill("FFD9E1F2"), border: box }); put("G" + r1, "득점률", { font: { bold: true }, fill: fill("FFD9E1F2"), border: box });
       ws.mergeCells("H" + r1 + ":I" + r1); put("H" + r1, "득점", { font: { bold: true }, fill: fill("FFD9E1F2"), border: box });
@@ -424,14 +463,15 @@
       if (!R) return;
       if (t.dataset.vva) {
         var no = t.dataset.vva, o = R.a[no] || (R.a[no] = {}); o.a = t.value; o.s = t.value ? "m" : ""; t.classList.toggle("vevempty", !t.value);
-        var b = vevBom(R.bom), it = b && b.items.filter(function (x) { return String(x.no) === no; })[0], p = it ? vevPts(it, o.a) : null, pc = box.querySelector('[data-vvpt="' + no + '"]');
+        var b = vevB(R), it = b && b.items.filter(function (x) { return String(x.no) === no; })[0], p = it ? vevPts(it, o.a) : null, pc = box.querySelector('[data-vvpt="' + no + '"]');
         if (pc) { pc.textContent = p === null ? "" : vevFmt(p); pc.classList.toggle("vevbad", !!(it && it.req && p === 0)); }
-        var tg = t.closest("tr").querySelector(".vevtag-f"); if (tg) tg.remove();
+        var tg = t.closest("tr").querySelector(".vevtag-f"); if (tg) tg.remove();      // 고친 답은 '직접'
+
         vevTouch(); return;
       }
       if (t.id === "vev-bom") {
         if (R.bom && Object.keys(R.a).length && !confirm("평가표를 바꾸면 입력한 답이 지워집니다. 바꿀까요?")) { t.value = R.bom; return; }
-        R.bom = t.value; R.a = {}; VEV.dirty = true; vevDraw(); return;
+        R.bom = t.value; R.a = {}; R.items = null; R.old = []; VEV.dirty = true; vevDraw(); return;
       }
       if (t.id === "vev-date") { R.date = t.value; vevTouch(); }
     });
@@ -440,7 +480,8 @@
       if (t.dataset.vvm) { var o = R.a[t.dataset.vvm] || (R.a[t.dataset.vvm] = {}); o.m = t.value; vevGrow(t); vevTouch(); return; }
       if (t.id === "vev-v") { R.v = t.value; vevTouch(); return; }
       if (t.id === "vev-who") { R.who = t.value; vevTouch(); return; }
-      if (t.id === "vev-op") { R.opinion = t.value; vevTouch(); }
+      if (t.id === "vev-op") { R.opinion = t.value; vevTouch(); return; }
+      if (t.id === "vev-note") { R.note = t.value; vevTouch(); }
     });
     window.addEventListener("beforeunload", function (e) { if (VEV.cur && VEV.dirty) { e.preventDefault(); e.returnValue = ""; } });
   })();

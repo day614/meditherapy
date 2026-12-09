@@ -24,6 +24,7 @@ function vevRead_(sh) {
 }
 /** 목록(내용 빼고) + 평가표 판 */
 function apiVevList() {
+  try { if (typeof vevImport1209_ === 'function') vevImport1209_(); } catch (eI) { try { PropertiesService.getScriptProperties().setProperty('rb.vevImp1209err', new Date().toISOString() + ' ' + eI.message); } catch (eI2) { /* 넘어간다 */ } }      // f683 1회: 평가표 파일 이전 평가 15건(회사만)
   var L = vevRead_(vevSheet_()).map(function (o) { return { id: o.id, v: o.v, bom: o.bom, score: o.score, grade: o.grade, verdict: o.verdict, ans: o.ans, date: o.date, who: o.who, by: o.by, at: o.at }; });
   L.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
   return { list: L, tplV: RB_VEV_TPL.v };
@@ -44,7 +45,7 @@ function apiVevSave(rec) {
   if (!v) throw new Error('업체명을 적어 주세요.');
   var bomOk = RB_VEV_TPL.boms.some(function (b) { return b.k === rec.bom; });
   if (!bomOk) throw new Error('BOM(평가표 종류)을 골라 주세요.');
-  var body = { v: v, bom: rec.bom, date: String(rec.date || ''), who: String(rec.who || ''), opinion: String(rec.opinion || ''), a: rec.a || {}, file: String(rec.file || ''), tplV: RB_VEV_TPL.v };
+  var body = { v: v, bom: rec.bom, date: String(rec.date || ''), who: String(rec.who || ''), opinion: String(rec.opinion || ''), a: rec.a || {}, file: String(rec.file || ''), note: String(rec.note || ''), src: String(rec.src || ''), items: Array.isArray(rec.items) && rec.items.length ? rec.items : null, old: Array.isArray(rec.old) ? rec.old : [], tplV: RB_VEV_TPL.v };      // items = 옛 양식 평가표에서 가져온 평가의 그 파일 문항
   var js = JSON.stringify(body);
   if (js.length > 49000) throw new Error('메모가 너무 깁니다(시트 칸 한도) — 메모를 줄여 주세요.');
   var lock = LockService.getScriptLock(); waitLock_(lock);
