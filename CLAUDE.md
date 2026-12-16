@@ -13,6 +13,8 @@
     v3.17b: 대만 재고 전부 0 — 대만 원본 양식이 바뀜(4행 머리글 · 3행 날짜 · '가용 재고' 줄 · 코드는 묶음 첫 줄).
     원본 '대만 재고-2023'(1V1Xejmb8KQUeC8tuXl67Oh02NjE6aA517TEl3gSF1cs) · '대만 히디프 재고'(1nfcmADo7-HYIyQk3oFUgrWvpYr-V0odCArHYZhZw2SM)
     에서 직접 읽음(TW_SRC_ · twReadSheet_). 재고모음 TW-히디프 탭은 비어 있었음. 원본은 Drive CSV(첫 탭)로 확인 가능.
+- **2026-12-16: 사용자 프로젝트에서 `loadOrderMap is not defined` — Code.gs 본문이 없어진 상태(Fix 파일만 남음)로 보임.**
+  → 이제 `apps-script/stock-collection/Code.gs`(v3.17b — 본 코드 + Fix1216 합친 한 파일)를 통째로 붙여 넣게 함. Fix 파일 따로 두지 말 것.
 - 시트 값 확인: Drive 커넥터 `download_file_content(..., exportMimeType="text/csv")` 는 **첫 탭(통합재고)만** 준다. xlsx 내보내기는 너무 커서 실패.
 - 주의(2027년 1월): 원본 탭 이름이 `_26.01` 로 고정(`STOCK_JOBS`). 새해 탭이 생기면 srcTab/srcGid 를 바꿔야 한다.
 
