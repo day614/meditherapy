@@ -10,6 +10,9 @@
   - `Fix1216.gs`(v3.17): 통합재고에서 K-메디 품목과 K-히디프 품목이 공유 코드 하나로 합쳐지던 문제
     (힐링패치 4매입 행의 상품코드 S023601 = 클렌징 폼 160ml 코드 → 클렌징 폼 줄이 사라지고 재고가 힐링패치에 더해짐),
     #N/A 가 상품코드 · 마스터코드 칸에 찍히던 문제, 입고일치확인 탭 지우고 새로 만들기(타임아웃) 수정.
+    v3.17b: 대만 재고 전부 0 — 대만 원본 양식이 바뀜(4행 머리글 · 3행 날짜 · '가용 재고' 줄 · 코드는 묶음 첫 줄).
+    원본 '대만 재고-2023'(1V1Xejmb8KQUeC8tuXl67Oh02NjE6aA517TEl3gSF1cs) · '대만 히디프 재고'(1nfcmADo7-HYIyQk3oFUgrWvpYr-V0odCArHYZhZw2SM)
+    에서 직접 읽음(TW_SRC_ · twReadSheet_). 재고모음 TW-히디프 탭은 비어 있었음. 원본은 Drive CSV(첫 탭)로 확인 가능.
 - 시트 값 확인: Drive 커넥터 `download_file_content(..., exportMimeType="text/csv")` 는 **첫 탭(통합재고)만** 준다. xlsx 내보내기는 너무 커서 실패.
 - 주의(2027년 1월): 원본 탭 이름이 `_26.01` 로 고정(`STOCK_JOBS`). 새해 탭이 생기면 srcTab/srcGid 를 바꿔야 한다.
 

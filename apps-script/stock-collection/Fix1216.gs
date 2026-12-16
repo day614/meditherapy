@@ -14,6 +14,11 @@
 //  2. 원본 칸의 #N/A 같은 오류값이 통합재고 상품코드 · 마스터코드 칸에 그대로 찍히던 것 → 비워 둔다.
 //  3. 입고예정 일치검토: 결과 탭을 지웠다 새로 만들던 것(타임아웃 원인, v3.16 에서 다른 탭은 이미 고침)
 //     → 기존 탭을 비우고 다시 채운다.
+//  4. [v3.17b] 대만 재고가 전부 0 이던 것: 대만 원본 시트 양식이 바뀌어(4행 머리글 EAN · 품목코드 · 상품코드 ·
+//     품목명 · 구분, 3행 날짜, 재고 줄 '가용 재고', 코드는 품목 묶음 첫 줄에만) 예전 코드가 '배송일기준' · '재고'
+//     줄 · 오늘 날짜 열을 못 찾아 TW 탭을 통째로 건너뛰었다. TW-히디프 탭은 아예 비어 있었다.
+//     → 원본 파일 '대만 재고-2023' · '대만 히디프 재고' 에서 직접 읽는다(TW_SRC_ · twReadSheet_).
+//       못 읽으면 재고모음 TW 탭으로. 오늘 날짜 열이 없으면 가장 가까운 지난 날짜 열. 결과는 알림 줄에 출처 · 날짜.
 // ============================================================
 
 function isErrVal_(v) {
@@ -277,44 +282,39 @@ function createConsolidatedInventory() {
   } else { sheetStatus.push('K-히디프: ❌ 없음'); }
 
   // ── 3~4. TW-메디 / TW-히디프 ─────────────────────────────
+  //  [v3.17b] 대만 원본 시트 양식이 바뀌었다(4행 머리글 EAN · 품목코드 · … · 품목명 · 구분, 3행 날짜,
+  //  재고 줄 이름 '가용 재고', 코드는 품목 묶음 첫 줄에만). 원본 파일에서 직접 읽는다 — twReadSrc_.
   var twDateStr = '';
   [TAB.TW_MEDI, TAB.TW_HIDIF].forEach(function(twTabName) {
-    var sh = ss.getSheetByName(twTabName);
-    if (!sh) { sheetStatus.push(twTabName + ': ❌ 없음'); return; }
-
-    var hdrRow = findHdrRow(sh, '배송일기준', 15, 2);
-    var lastCol = sh.getLastColumn();
-    var hdr = sh.getRange(hdrRow, 1, 1, lastCol).getValues()[0];
-
-    var gubunCol = findColMulti(hdr, ['배송일기준', '구분'], -1, true);
-    var nameCol  = findColMulti(hdr, ['상품명', '품목명', '상품'], -1, false);
-    var codeCols = detectCodeCols(hdr);
-    var todayCol = findTodayCol(sh, hdrRow);
-
-    if (gubunCol < 0 || todayCol < 0) {
-      sheetStatus.push(twTabName + ': ⚠️ 구분/날짜열 탐색 실패 (구분:' + gubunCol + ', 날짜:' + todayCol + ')');
-      return;
+    var T = null, why = '';
+    try { T = twReadSrc_(TW_SRC_[twTabName]); } catch (e) { why = e.message; }
+    if (!T) {
+      // 원본을 못 읽으면 재고모음 안의 탭으로
+      var sh = ss.getSheetByName(twTabName);
+      if (sh && sh.getLastRow() > 1) { try { T = twReadSheet_(sh); } catch (e2) { why += ' / 탭: ' + e2.message; } }
+      else why += ' / 탭 비어 있음';
     }
+    if (!T) { sheetStatus.push(twTabName + ': ⚠️ 대만 재고 못 읽음 (' + why + ')'); return; }
 
-    var data = sh.getRange(1, 1, sh.getLastRow(), lastCol).getValues();
-
-    detectUnlabeledCodeCols(data, hdrRow, hdr, gubunCol, nameCol, gubunCol)
-      .forEach(function(c) { if (codeCols.indexOf(c) < 0) codeCols.push(c); });
-    codeCols.sort(function(a, b) { return a - b; });
-    var curName = '', matched = 0, added = 0, total = 0, aliasHit = 0;
+    var hdr = T.hdr, gubunCol = T.gubunCol, nameCol = T.nameCol, codeCols = T.codeCols;
+    var curName = '', curCodes = [], matched = 0, added = 0, total = 0, aliasHit = 0;
     var totalRow = null;
 
-    for (var r3 = 0; r3 < data.length; r3++) {
-      var row3 = data[r3];
+    for (var r3 = T.hdrRow; r3 < T.left.length; r3++) {
+      var row3 = T.left[r3];
       var nm3  = nameCol > 0 ? String(row3[nameCol - 1] || '').trim() : '';
-      if (nm3) curName = nm3;
-      var gb3 = String(row3[gubunCol - 1] || '').trim();
-      registerName(curName, codeCols.map(function(c) { return row3[c - 1]; }));
-      if (gb3 !== '재고') continue;
+      var gb3  = String(row3[gubunCol - 1] || '').replace(/\s/g, '');
+      var rowCodes = codeCols.map(function(c) { return row3[c - 1]; });
+      var hasCode = rowCodes.some(function(v) { return String(v || '').trim() && !isErrVal_(v); });
+      if (nm3) { curName = nm3; curCodes = rowCodes; }      // 품목 묶음 첫 줄
+      else if (hasCode) curCodes = rowCodes;
+      registerName(curName, curCodes);
+      if (gb3 !== '가용재고' && gb3 !== '재고') continue;
 
-      var rawCodes = codeCols.map(function(c) { return row3[c - 1]; });
+      var rawCodes = hasCode ? rowCodes : curCodes;
+      rawCodes = rawCodes.filter(function(v) { return !isErrVal_(v); });
       var sp3 = splitCodes(rawCodes);
-      var qty3 = safeNum(row3[todayCol - 1]);
+      var qty3 = safeNum(T.qty[r3]);
 
       if (!sp3.all.length) {
         if (!curName || curName.indexOf('전체') >= 0) {
@@ -339,29 +339,27 @@ function createConsolidatedInventory() {
         var ak = twAliasKey(curName);
         if (ak) { key3 = ak; aliasHit++; }
       }
+      if (key3.indexOf('NEW_') === 0 && qty3 === 0) continue;   // 재고 0 인 처음 보는 품목은 줄을 만들지 않는다
       var it3  = touchItem(key3, rawCodes, curName);
       if (Object.keys(items).length > before) added++; else matched++;
       setDisplay(it3, sp3.weak[0] || '', sp3.strong[1] || '', sp3.strong[0] || '');
       it3.twQty += qty3;
     }
 
+    var src = T.from + ' · ' + T.dateTxt + (T.exact ? '' : ' (오늘 날짜 열 없음 → 가장 가까운 지난 날짜)');
     if (total === 0 && totalRow) {
       var tk = 'TWTOTAL_' + twTabName;
       var tit = touchItem(tk, [], totalRow.name);
       tit.twQty += totalRow.qty;
-      sheetStatus.push(twTabName + ': ⚠️ 품목별 코드열 없음 → 전체 합계 ' + totalRow.qty + '만 반영');
+      sheetStatus.push(twTabName + ': ⚠️ 품목별 코드열 없음 → 전체 합계 ' + totalRow.qty + '만 반영 [' + src + ']');
     } else {
       sheetStatus.push(twTabName + ': ' + total + '개 (기존품목 매칭 ' + matched + ' / 신규 ' + added + ' / 대만품목명 연결 ' + aliasHit +
                        ') 코드열=' + (codeCols.length ? codeCols.map(function(c) {
                          var h = String(hdr[c - 1] || '').replace(/\n/g, ' ').trim();
                          return columnLetter_(c) + (h ? '(' + h + ')' : '(무제목)');
-                       }).join(',') : '없음'));
+                       }).join(',') : '없음') + ' [' + src + ']');
     }
-
-    if (twTabName === TAB.TW_MEDI && todayCol > 0) {
-      var dv = sh.getRange(hdrRow, todayCol).getValue();
-      twDateStr = dv instanceof Date ? Utilities.formatDate(dv, 'Asia/Seoul', 'MM/dd') : String(dv);
-    }
+    if (twTabName === TAB.TW_MEDI) twDateStr = T.dateTxt;
   });
 
   // ── 5. 아마존 ────────────────────────────────────────────
@@ -607,4 +605,89 @@ function checkArrivalMismatch() {
     safeAlert('❌ 오류: ' + e.message);
     Logger.log(e.stack);
   }
+}
+
+
+// ============================================================
+//  [v3.17b] 대만 재고 읽기
+//   원본: '대만 재고-2023'(메디) · '대만 히디프 재고'(히디프). 재고모음의 TW 탭은 옛 양식 복사본이거나 비어 있다.
+// ============================================================
+var TW_SRC_ = {
+  'TW-메디':   '1V1Xejmb8KQUeC8tuXl67Oh02NjE6aA517TEl3gSF1cs',
+  'TW-히디프': '1nfcmADo7-HYIyQk3oFUgrWvpYr-V0odCArHYZhZw2SM'
+};
+
+function twReadSrc_(id) {
+  if (!id) throw new Error('원본 ID 없음');
+  var ss2 = SpreadsheetApp.openById(id);
+  var list = ss2.getSheets(), errs = [];
+  for (var i = 0; i < list.length; i++) {
+    try {
+      var T = twReadSheet_(list[i]);
+      if (T) { T.from = ss2.getName() + ' > ' + list[i].getName(); return T; }
+    } catch (e) { errs.push(list[i].getName() + ': ' + e.message); }
+  }
+  throw new Error('대만 재고 양식 탭을 못 찾음' + (errs.length ? ' (' + errs[0] + ')' : ''));
+}
+
+// 날짜 칸 값 → 그날 0시 Date (Date · '2026-12- 16' · '2026/12/16' 모양)
+function twDateOf_(v) {
+  if (v instanceof Date && !isNaN(v)) { var d = new Date(v); d.setHours(0, 0, 0, 0); return d; }
+  var m = String(v || '').replace(/\s/g, '').match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+}
+
+// 한 탭에서 머리글 · 날짜 · 오늘 열을 찾고, 왼쪽(코드 · 품목명 · 구분) 칸과 오늘 수량 칸만 읽는다.
+//  양식이 아니면 null.
+function twReadSheet_(sh) {
+  var lastRow = sh.getLastRow(), lastCol = sh.getLastColumn();
+  if (lastRow < 3 || lastCol < 3) return null;
+  var topN = Math.min(15, lastRow);
+  var top = sh.getRange(1, 1, topN, lastCol).getValues();
+
+  // 머리글 줄: 앞 12칸에 '구분'(또는 옛 '배송일기준')이 있는 줄
+  var hdrRow = -1;
+  for (var r = 0; r < topN && hdrRow < 0; r++) {
+    for (var c = 0; c < Math.min(12, lastCol); c++) {
+      var t = String(top[r][c] || '').replace(/\s/g, '');
+      if (t === '구분' || t === '배송일기준') { hdrRow = r; break; }
+    }
+  }
+  if (hdrRow < 0) return null;
+  var hdr = top[hdrRow];
+  var gubunCol = findColMulti(hdr, ['구분', '배송일기준'], -1, true);
+  var nameCol  = findColMulti(hdr, ['품목명', '상품명', '상품'], -1, false);
+  if (gubunCol < 0) return null;
+
+  // 날짜 줄: 머리글 줄과 그 위에서 날짜가 가장 많은 줄
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var best = null;
+  for (var r2 = 0; r2 <= hdrRow; r2++) {
+    var cnt = 0, hit = -1, prev = -1, prevT = -1;
+    for (var c2 = gubunCol; c2 < lastCol; c2++) {
+      var d = twDateOf_(top[r2][c2]);
+      if (!d) continue;
+      cnt++;
+      if (d.getTime() === today.getTime()) hit = c2;
+      else if (d.getTime() < today.getTime() && d.getTime() > prevT) { prevT = d.getTime(); prev = c2; }
+    }
+    if (cnt >= 5 && (!best || cnt > best.cnt)) best = { cnt: cnt, hit: hit, prev: prev, row: r2 };
+  }
+  if (!best || (best.hit < 0 && best.prev < 0)) throw new Error('날짜 줄 또는 오늘 날짜 열을 못 찾음');
+  var qCol = best.hit >= 0 ? best.hit : best.prev;   // 0-based
+  var qd = twDateOf_(top[best.row][qCol]);
+
+  var leftW = Math.min(lastCol, Math.max(gubunCol, nameCol) + 1);
+  var left = sh.getRange(1, 1, lastRow, leftW).getValues();
+  var qty  = sh.getRange(1, qCol + 1, lastRow, 1).getValues().map(function(x) { return x[0]; });
+
+  var codeCols = detectCodeCols(hdr.slice(0, leftW));
+  detectUnlabeledCodeCols(left, hdrRow + 1, hdr.slice(0, leftW), gubunCol, nameCol, gubunCol)
+    .forEach(function(c) { if (codeCols.indexOf(c) < 0) codeCols.push(c); });
+  codeCols = codeCols.filter(function(c) { return c !== gubunCol && c !== nameCol; });
+  codeCols.sort(function(a, b) { return a - b; });
+
+  return { hdr: hdr, hdrRow: hdrRow + 1, gubunCol: gubunCol, nameCol: nameCol, codeCols: codeCols,
+           left: left, qty: qty, exact: best.hit >= 0, from: sh.getName(),
+           dateTxt: Utilities.formatDate(qd, 'Asia/Seoul', 'MM/dd') };
 }
