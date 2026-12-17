@@ -1,6 +1,8 @@
 // ============================================================
 //  통합재고 + 재고 시뮬레이션 통합 스크립트  (v3 / 2026-10-30 개정)
 //
+//  [v3.17d — 2026-12-17] 시뮬레이션 메뉴: K-메디 · K-히디프 복사본이 오늘 가져온 것이 아니면 먼저 알린다
+//   (자동 실행이 안 돈 날 옛 복사본의 입고예정이 시뮬에 그대로 잡히던 일).
 //  [v3.17c — 2026-12-17] 매일 20시 자동 실행(dailyStart 트리거)이 없어지면 저절로 다시 건다.
 //   · 메뉴 실행이나 자동 실행 단계가 돌 때마다 ensureDailyTrigger_ 가 트리거를 확인 → 없으면 다시 걸고
 //     숨김 탭 __자동실행기록__ 에 '트리거 다시 걸음' 한 줄을 남긴다.
@@ -987,7 +989,18 @@ function isIncomingLabel(label, stockTabName) {
 function createSimulationTabs() {
   ensureDailyTrigger_();   // [v3.17c]
   try {
-    safeAlert('시뮬레이션 탭 생성을 시작합니다. 확인을 누르면 시작.');
+    // [v3.17d] K-메디 · K-히디프 복사본이 오늘 것이 아니면(자동 가져오기가 안 돈 날) 먼저 알린다
+    const stale = stockCopyStale_([TAB.K_MEDI, TAB.K_HIDIF]);
+    if (stale) {
+      const ui = SpreadsheetApp.getUi();
+      const ans = ui.alert('재고 복사본이 오늘 것이 아닙니다',
+        stale + '\n\n시뮬은 이 복사본으로 계산합니다(원본에서 바뀐 입고예정 · 재고가 안 보임).\n' +
+        '먼저 메뉴 \'📥 재고시트 가져오기\'를 하는 게 맞습니다.\n\n그래도 지금 복사본으로 시뮬을 만들까요?',
+        ui.ButtonSet.YES_NO);
+      if (ans !== ui.Button.YES) return;
+    } else {
+      safeAlert('시뮬레이션 탭 생성을 시작합니다. 확인을 누르면 시작.');
+    }
     const futureWeeks = getFutureWeeks();
     const reg         = buildProductRegistry();
     const addedCount  = syncNewItemsToProductInfo(reg, [TAB.K_MEDI, TAB.K_HIDIF]);
@@ -1772,6 +1785,22 @@ function installDailyTrigger() {
   });
 }
 
+
+// [v3.17d] K-메디 · K-히디프 탭 A1 메모('마지막 가져오기: yyyy-MM-dd HH:mm')가 오늘이 아니면 안내 글을 돌려준다
+function stockCopyStale_(tabs) {
+  const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  const bad = [];
+  tabs.forEach(function (t) {
+    try {
+      const sh = SIM_SS.getSheetByName(t);
+      const note = sh ? String(sh.getRange(1, 1).getNote() || '') : '';
+      const m = note.match(/마지막 가져오기:\s*(\d{4}-\d{2}-\d{2})\s*(\d{2}:\d{2})?/);
+      if (!m) bad.push('· ' + t + ': 마지막 가져오기 기록 없음');
+      else if (m[1] !== today) bad.push('· ' + t + ': ' + m[1] + ' ' + (m[2] || '') + ' 에 가져온 것');
+    } catch (e) {}
+  });
+  return bad.join('\n');
+}
 
 // [v3.17c] 매일 자동 실행 트리거(dailyStart)가 없으면 다시 건다. 실패해도 본 작업은 막지 않는다.
 function ensureDailyTrigger_() {

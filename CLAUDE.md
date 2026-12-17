@@ -17,6 +17,7 @@
   → 이제 `apps-script/stock-collection/Code.gs`(v3.17b — 본 코드 + Fix1216 합친 한 파일)를 통째로 붙여 넣게 함. Fix 파일 따로 두지 말 것.
 - 시트 값 확인: Drive 커넥터 `download_file_content(..., exportMimeType="text/csv")` 는 **첫 탭(통합재고)만** 준다. xlsx 내보내기는 너무 커서 실패.
 - v3.17c(2026-12-17): "데일리 트리거가 또 없어짐" — 코드는 dailyStart 를 setDailyTrigger 때만 지운다. 트리거는 프로젝트+만든 사람에 붙어 프로젝트를 새로 만들면(Code.gs 본문 없어진 일과 같이) 사라짐. → `ensureDailyTrigger_`(메뉴 실행 · 자동 단계마다 없으면 다시 걸고 기록 탭에 남김) · 메뉴 `⏰ 자동 실행 상태 확인`(showAutoRunStatus).
+- v3.17d(2026-12-17): "입고예정이 없는데 시뮬에 잡힘"(H0002AA3 12 W2 10,000 · W3 6,200 — 원본은 12/16 실입고 2,484 · RTF 13,716 로 바뀜) — 시뮬은 재고모음 K-히디프 복사본으로 계산하고, 트리거가 없어 20시 가져오기가 안 돌아 옛 복사본 그대로. 시뮬 메뉴가 K 탭 A1 메모(마지막 가져오기)가 오늘이 아니면 묻기(`stockCopyStale_`).
 - 주의(2027년 1월): 원본 탭 이름이 `_26.01` 로 고정(`STOCK_JOBS`). 새해 탭이 생기면 srcTab/srcGid 를 바꿔야 한다.
 
 
