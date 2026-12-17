@@ -1,6 +1,13 @@
 // ============================================================
 //  통합재고 + 재고 시뮬레이션 통합 스크립트  (v3 / 2026-10-30 개정)
 //
+//  [v3.17c — 2026-12-17] 매일 20시 자동 실행(dailyStart 트리거)이 없어지면 저절로 다시 건다.
+//   · 메뉴 실행이나 자동 실행 단계가 돌 때마다 ensureDailyTrigger_ 가 트리거를 확인 → 없으면 다시 걸고
+//     숨김 탭 __자동실행기록__ 에 '트리거 다시 걸음' 한 줄을 남긴다.
+//   · 메뉴 '⏰ 자동 실행 상태 확인' — 지금 걸린 트리거 · 마지막 자동 실행 기록을 보여 주고, 없으면 바로 건다.
+//   · 트리거는 '그 스크립트 프로젝트 + 만든 사람'에 붙는다. 프로젝트를 새로 만들거나(코드를 다른 프로젝트에 붙여 넣기)
+//     만든 사람 권한이 끊기면 같이 사라진다 — 코드 내용을 바꾸는 것만으로는 안 없어진다.
+//
 //  [v3.17b — 2026-12-16] 이 파일 하나로 전부 들어 있다(Fix 파일 따로 없음). 맨 아래 [v3.17] 부분 참고.
 //
 //  [v3.16 — 2026-12-03] "스프레드시트 서비스 타임아웃" 수정
@@ -59,6 +66,7 @@ function onOpen() {
     .addItem('📋 포케스팅 아젠다', 'createFcstAgenda')
     .addSeparator()
     .addItem('입고예정 일치검토', 'checkArrivalMismatch')
+    .addItem('⏰ 자동 실행 상태 확인', 'showAutoRunStatus')
     .addToUi();
 }
 
@@ -977,6 +985,7 @@ function isIncomingLabel(label, stockTabName) {
 
 
 function createSimulationTabs() {
+  ensureDailyTrigger_();   // [v3.17c]
   try {
     safeAlert('시뮬레이션 탭 생성을 시작합니다. 확인을 누르면 시작.');
     const futureWeeks = getFutureWeeks();
@@ -1253,6 +1262,7 @@ function createSimTabOne_(simTabName, stockTabName) {
 //  포케스팅 아젠다
 // ============================================================
 function createFcstAgenda() {
+  ensureDailyTrigger_();   // [v3.17c]
   try {
     createFcstAgenda_();
   } catch (e) {
@@ -1460,6 +1470,7 @@ var STOCK_JOBS = [
 var STOCK_CHUNK = 5000;   // 한 번에 읽고 쓰는 줄 수
 
 function importAllStock() {
+  ensureDailyTrigger_();   // [v3.17c]
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('다른 가져오기가 실행 중입니다');
   var done = [], errors = [];
@@ -1702,6 +1713,7 @@ function dailyStart() {
 // 한 번에 한 단계만 실행한다. 다음 단계는 실행 "전에" 예약해 둔다
 function dailyChain() {
   deleteTriggers_(['dailyChain']);   // 이미 실행된 1회용 트리거 정리
+  ensureDailyTrigger_();             // [v3.17c] 매일 트리거가 없어졌으면 다시
   var props = PropertiesService.getScriptProperties();
   var i = Number(props.getProperty('DAILY_STEP') || 0);
   if (i >= DAILY_CHAIN.length) return;
@@ -1758,6 +1770,45 @@ function installDailyTrigger() {
     ScriptApp.newTrigger('dailyStart')
       .timeBased().atHour(h).nearMinute(0).everyDays(1).inTimezone('Asia/Seoul').create();
   });
+}
+
+
+// [v3.17c] 매일 자동 실행 트리거(dailyStart)가 없으면 다시 건다. 실패해도 본 작업은 막지 않는다.
+function ensureDailyTrigger_() {
+  try {
+    var has = ScriptApp.getProjectTriggers().some(function (t) {
+      return t.getHandlerFunction() === 'dailyStart';
+    });
+    if (has) return false;
+    DAILY_HOURS.forEach(function (h) {
+      ScriptApp.newTrigger('dailyStart')
+        .timeBased().atHour(h).nearMinute(0).everyDays(1).inTimezone('Asia/Seoul').create();
+    });
+    dailyLog_('자동 실행', '⚠ 트리거 다시 걸음',
+      '매일 ' + DAILY_HOURS.join(', ') + '시 dailyStart 가 없어서 다시 걸었다 · 실행한 사람 ' +
+      (Session.getEffectiveUser().getEmail() || '?'));
+    return true;
+  } catch (e) { Logger.log('[ensureDailyTrigger_] ' + e.message); return false; }
+}
+
+// [v3.17c] 메뉴: 자동 실행 상태 보기(없으면 바로 다시 건다)
+function showAutoRunStatus() {
+  var made = ensureDailyTrigger_();
+  var list = ScriptApp.getProjectTriggers().map(function (t) {
+    return '· ' + t.getHandlerFunction() + ' (' + t.getEventType() + ')';
+  });
+  var last = [];
+  try {
+    var sh = SIM_SS.getSheetByName(DAILY_LOG_TAB);
+    if (sh && sh.getLastRow() > 1) {
+      last = sh.getRange(2, 1, Math.min(6, sh.getLastRow() - 1), 4).getDisplayValues()
+        .map(function (r) { return '· ' + r[0] + '  ' + r[1] + '  ' + r[2] + (r[3] ? '  ' + r[3] : ''); });
+    }
+  } catch (e) {}
+  safeAlert((made ? '⚠ 매일 자동 실행 트리거가 없어서 방금 다시 걸었습니다.\n\n' : '✅ 매일 자동 실행 트리거가 걸려 있습니다.\n\n') +
+    '매일 ' + DAILY_HOURS.join(', ') + '시 (서울) · 단계 간격 ' + DAILY_GAP_MIN + '분\n\n' +
+    '[지금 걸린 트리거]\n' + (list.join('\n') || '(없음)') + '\n\n' +
+    '[최근 자동 실행 기록]\n' + (last.join('\n') || '(기록 없음)'));
 }
 
 
@@ -2088,6 +2139,7 @@ var KSRC_BRAND_ = { '메디': 'M', '히디프': 'H' };
 //  통합재고 생성 (Code.gs 의 같은 함수를 덮어씀)
 // ============================================================
 function createConsolidatedInventory() {
+  ensureDailyTrigger_();   // [v3.17c]
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var existingOrder = loadOrderMap();
   var sheetStatus = [];
