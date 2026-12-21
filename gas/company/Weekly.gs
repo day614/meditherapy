@@ -472,7 +472,9 @@ function apiWeeklyReport0_(from, to, kind, opt) {
   // 다음 주 예정 — 입고 예정 · 샘플 전달 예정 · 채택/드롭 결정(받은 지 오래된 것 포함)
   var L_NX = N1.concat(DEC_OLD.map(function (x) { var d = wkDay_(x[si['전달일']]); return [wkMd_(x[si['전달일']]) + ' 수신', '결정 대기 ' + (d ? days(d) : '?') + '일', proj(x), lastMemo(x), str_(x[si['업체명']]) || '미정', who(x, si, '담당자')]; }));
   // 회신 대기(역요청) — 우리가 요청하고 답을 기다리는 일: 아직 대기 중(언제 요청했든) + 이번 주 회신 받은 것
-  MEMO.forEach(function (x) { if (x.wait) WAITS.push(x); });
+  // f824: 드롭 · 탈락한 업체(그 업체 샘플 줄이 모두 드롭/탈락)의 회신 대기는 빼다 — 화면 업체 카드는 드롭인데 위에 대기로 떠 있었다
+  var vLive = {}; SMP.forEach(function (r) { var k = pjOf(r) + '|' + vk(str_(r[si['업체명']]) || '미정'); if (!(k in vLive)) vLive[k] = false; if (!/드롭|탈락/.test(str_(r[si['상태']]))) vLive[k] = true; });
+  MEMO.forEach(function (x) { if (x.wait && vLive[x.pj + '|' + x.vk] !== false) WAITS.push(x); });
   var W_ALL = WAITS.filter(function (x) { return !PDONE[x.pj]; });
   W_ALL.forEach(function (x) { if (x.wait === '디자인팀 회신') x.wait = '요청부서 회신'; });      // f234: 디자인팀 회신 = 요청부서 회신(하나로)
   var W_OPEN = W_ALL.filter(function (x) { return !x.waitDone; }).sort(function (a, b) { return (a.due || '9999') < (b.due || '9999') ? -1 : 1; });

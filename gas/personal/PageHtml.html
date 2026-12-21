@@ -9900,7 +9900,7 @@ function dateSlots_(steps, cfg, mode) {
     (row.vendors || []).forEach(function (g) { if (g.name !== "업체 미정" && !SAMPLE_OFF[g.status] && g.status !== "채택" && !exV[sampleVKey(g.name)] && cands.indexOf(g.name) < 0) cands.push(g.name); });
     var card = function (title, tab, body, wide) { return '<div class="spcard sphc"><div class="spch"><b>' + title + "</b>" + (tab ? '<button type="button" class="btn-quiet btn-sm" data-sptab="' + tab + '">자세히</button>' : "") + '</div><div class="spkv' + (wide ? " one" : "") + '">' + body + "</div></div>"; };
     var rvC = {}; Object.keys(sInfo(row, "rv")).forEach(function (k) { var r = sInfo(row, "rv")[k]; rvC[r.res] = (rvC[r.res] || 0) + 1; });
-    var OW = sampleWaits(row).filter(function (w) { return !w.x.waitDone; });
+    var OW = sampleOpenWaits(row);      // f824: 드롭한 업체 대기 빼고
     var waitBox = OW.length ? '<div class="spcard waitbox"><div class="spch"><b>⏳ 회신 대기 (' + OW.length + ')</b><span class="nghelp">우리가 요청하고 기다리는 일 — 받으면 [회신 받음]</span></div><ul class="evl">' +
       OW.map(function (w) { return '<li class="ev-rv"><b>' + esc(waitNm(w.x.wait)) + (w.vendor ? " · " + esc(w.vendor) : "") + " — " + esc(w.x.text || "") + waitTag(w.x) + " " + waitBtn(w) + "</b><small>" + esc((w.x.who ? w.x.who + " · " : "") + (w.x.at || "")) + "</small></li>"; }).join("") + "</ul></div>" : "";
     // 2026-10-27 다시 구성: 숫자 한 줄(업체 · 견적 · 샘플 · 채택) → [요청 · 일정] [구성 · 사양] 두 칸(적은 것만) → 소싱 현황(후보 업체 · 최저 단가 · 선정)
@@ -10474,12 +10474,12 @@ function dateSlots_(steps, cfg, mode) {
       if (k.indexOf("tl:") !== 0) return;
       var L = []; try { L = JSON.parse(N[k] || "[]"); } catch (e) { L = []; }
       var vk = k.slice(3), g = (row.vendors || []).filter(function (x) { return sampleVKey(x.name) === vk; })[0];
-      L.forEach(function (x, i) { if (x.wait && !x.pend) out.push({ src: "tl", vk: vk, i: i, x: x, vendor: g ? g.name : vk }); });
+      L.forEach(function (x, i) { if (x.wait && !x.pend) out.push({ src: "tl", vk: vk, i: i, x: x, vendor: g ? g.name : vk, off: !!(g && SAMPLE_OFF[g.status]) }); });      // f824: 드롭 · 탈락한 업체의 대기는 열린 대기로 안 본다
     });
     sProjMemo(row).forEach(function (m, i) { if (m.wait) out.push({ src: "pm", i: i, x: { at: m.at, text: m.t, wait: m.wait, due: m.due, waitDone: m.waitDone, waitReply: m.waitReply, who: m.by }, vendor: "" }); });
     return out;
   }
-  function sampleOpenWaits(row) { return sampleWaits(row).filter(function (w) { return !w.x.waitDone; }); }
+  function sampleOpenWaits(row) { return sampleWaits(row).filter(function (w) { return !w.x.waitDone && !w.off; }); }
   function waitBtn(w) {
     var ro = DATA && DATA.canEdit === false; if (ro) return "";
     return w.src === "tl"
