@@ -13,3 +13,10 @@
 - 개인 시트: 10paAvV2epEwVcDvRM6REVohSf1q_fX1SxDq_IUKEe80 (발주 실행판 (개인용))
 - BOM 시트: 1krXu_Vf7WahKKgIW6oVK4cDVbpcRX04lTo885-yrZpA
 - 분석 문서: docs/
+
+## 배포 (회사용) — 묻지 말고 이 순서로
+1. `clasp login`(회사 계정 day@meditherapy.co.kr) — 위와 같은 localhost 방식.
+2. 스크래치에 `clasp clone 1FZuAuWlsQu8qX6UzH49pOiaNY90fICD3JhqjkLET6uvJCIkd6qBHDhIc` → gas/company 의 기준본과 diff(다른 사람이 고친 게 있으면 먼저 합친다).
+3. 고친 파일을 clone 폴더에 복사(.gs → .js 이름) → `clasp push -f`.
+4. `clasp deploy -i AKfycbxDxIa0VfBSUfkBhfSVsLb4S2udMPkWFE8Viu1FpDcolSvL42bHTKwE2d3dnqAvnt_nWw -d "fNNN 설명"` (실행판 주소 그대로 새 버전).
+5. Code.gs 의 RB_BUILD 를 올리고, 작업번호 fNNN 주석을 남긴다.
