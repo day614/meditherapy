@@ -1,6 +1,6 @@
 # 01. 코어 · 플랫폼 레이어 분석 (발주 실행판)
 
-> 대상 소스: `gas/company/` (회사용 내보내기, 빌드 `RB_BUILD = '2026-12-21f822'`)
+> 대상 소스: `gas/company/` (회사용 내보내기, 빌드 `RB_BUILD = '2026-12-21f823'`)
 > 범위: Code.gs(진입점·설정·권한·잠금·캐시) · Journal.gs(트리거·장부) · Diag/Perf/PerfRun/UfMeter/Audit/Verify(진단·측정) ·
 > Keys · Updates · Share · Migrate · Fix*/Dbg* · SaveOnce · OrderGuard · Choices · Archive · Portal · Schedule
 > 줄 번호는 이 내보내기 기준이다(`파일:줄`). 비밀 값은 소스에 하드코딩되어 있지 않다(아래 7-5 참고).
@@ -84,7 +84,7 @@
 
 ### 1-5. 빌드 번호 `RB_BUILD` 와 배포
 
-- 정의: `Code.gs:2037` `var RB_BUILD = '2026-12-21f822';` — 형식 `YYYY-MM-DD` + `f` + 일련번호. **화면 코드를 바꿔 배포할 때마다 손으로 올린다.**
+- 정의: `Code.gs:2037` `var RB_BUILD = '2026-12-21f823';` — 형식 `YYYY-MM-DD` + `f` + 일련번호. **화면 코드를 바꿔 배포할 때마다 손으로 올린다.**
 - 비교는 `buildCmp_` (Code.gs:2082, 숫자는 숫자로 비교). Supabase 사본 신뢰 기준은 일련번호만 본다: `mirrorBuildOk_` (f 번호 ≥ `RB_MIRROR_MIN_N=150`, Code.gs:2040-2041).
 - 흐름:
   1. `doGet` → `buildMark_()` : 캐시 `rb:build`(가장 새 판), 속성 `rb.buildDeployed`(배포판) 기록.
