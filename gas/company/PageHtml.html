@@ -12809,7 +12809,7 @@ function dateSlots_(steps, cfg, mode) {
     row.doneAt = dn0;
     row.status = picked ? "채택 " + picked.name : (live.length ? "진행중" : "종료");
     row.closed = !live.length;
-    row.vendor = picked ? picked.name : (row.vendorN > 1 ? row.vendorN + "개 업체" : (row.vendors[0] ? row.vendors[0].name : ""));
+    row.vendor = picked ? picked.name : live.length === 1 ? live[0].name : live.length > 1 ? live.length + "개 업체" : (row.vendorN > 1 ? row.vendorN + "개 업체" : (row.vendors[0] ? row.vendors[0].name : ""));      // f825: 진행 중인 업체만(서버와 같은 규칙)
     row.batch = row.vendorN > 1 ? row.vendorN + "사" : "";
   }
 
