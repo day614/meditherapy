@@ -6,11 +6,13 @@
 | [02-data-supabase.md](02-data-supabase.md) | 시트 ↔ Supabase 저장 구조, Script Properties 키, 토큰, 동기화·장애 대응 |
 | [03-domain.md](03-domain.md) | 업무 흐름(발주·샘플·BOM·입고·지급·AP·마감·GWP·견적변환), 탭 사전, 확장 포인트 |
 | [04-frontend.md](04-frontend.md) | PageHtml.html 지도, 화면·모달, gsr() 호출 래퍼, api 매핑 |
+| [05-company-vs-personal.md](05-company-vs-personal.md) | 회사용·개인용 차이, 배포 ID, 주의점 |
 | [_sheets_raw.md](_sheets_raw.md) | 회사/개인 시트 탭 목록·행 수 |
 
 ## 회사용 vs 개인용
 - 소스는 같고 빌드만 다름: 개인용은 `RB.BLANK_SETUP = true`, "회사만" 표시된 Supabase 파일(약 25개) 제외 → 모든 저장이 시트 직접.
-- 회사용 소스: `gas/company/` (Drive 내보내기). 개인용 소스: `gas/personal/` (clasp 로그인 후 받기 — CLAUDE.md 참고).
+- 회사용 소스: `gas/company/` (Drive 내보내기). 개인용 소스: `gas/personal/` (clasp clone, 개인 계정).
+- 개인용 배포: `clasp deploy -i AKfycbx8DuktVoqi_Dgx-aztSo9cix_ciXXAok0grG_au9qlRmoeZ8j82dC0spN38_PzC7CUEw -d "fNNNp 설명"` (RB_BUILD 끝에 p).
 - `PageHtml.html` 은 원래 `Page.js` 에서 빌드된다고 주석에 있으나 원본은 없음 → 지금은 PageHtml.html 을 직접 고친다.
 
 ## 배포 체크리스트
