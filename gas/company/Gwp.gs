@@ -125,6 +125,9 @@ function gwpTxt_(v) {
   if (typeof v === 'object') return str_(v.name || v.label || v.title || v.value || '');
   return String(v).trim();
 }
+/** f831: GWP 상세(request.request_dept)는 영문 코드 — 한글 부서명으로(모르는 코드는 비움: 목록의 한글 라벨을 덮지 않게) */
+var GWP_DEPT_KO = { product_dev: '상품개발팀', purchasing: '구매팀', design: '디자인팀' };
+function gwpDept_(v) { v = str_(v); if (GWP_DEPT_KO[v]) return GWP_DEPT_KO[v]; return /^[a-z_]+$/.test(v) ? '' : v; }
 /** GWP 요청 하나 → 실행판에서 쓰는 모양 */
 function gwpNorm_(o) {
   var g = function (k) { return gwpPick_(o, GWP_F[k]); };
@@ -170,7 +173,7 @@ function gwpNorm_(o) {
   var n = function (v) { var s = String(v == null ? '' : v).replace(/[^0-9.\-]/g, ''); return s === '' || isNaN(Number(s)) ? gwpTxt_(v) : String(Number(s)); };
   return {
     id: gwpTxt_(g('id')), ext: gwpTxt_(g('ext')), code: gwpTxt_(g('code')), brand: gwpTxt_(g('brand')), name: gwpTxt_(g('name')), itemCode: gwpTxt_(g('itemCode')).toUpperCase(),
-    dept: gwpTxt_(g('dept')), reqBy: gwpTxt_(g('reqBy')), reqAt: gwpDate_(g('reqAt')),
+    dept: gwpDept_(gwpTxt_(g('dept'))), reqBy: gwpTxt_(g('reqBy')), reqAt: gwpDate_(g('reqAt')),
     purpose: gwpTxt_(g('purpose')), event: gwpTxt_(g('event')), target: gwpTxt_(g('target')),
     spec: gwpTxt_(g('spec')), tqty: n(g('tqty')), tprice: n(g('tprice')), sampleQty: n(g('sampleQty')), sampleWant: gwpDate_(g('sampleWant')),
     wantPo: gwpDate_(g('wantPo')), wantMass: gwpDate_(g('wantMass')), wantIn: gwpDate_(g('wantIn')), launch: gwpDate_(g('launch')),
@@ -238,7 +241,8 @@ function gwpDetail_(gid) {
   var comps = Array.isArray(d.components) ? d.components : (Array.isArray(pj.components) ? pj.components : []);
   comps = comps.filter(function (c) { return c && !c.deleted_at; }).sort(function (a, b) { return (Number(a.sort) || 0) - (Number(b.sort) || 0); });
   var att = (Array.isArray(d.attachments) ? d.attachments : []).filter(function (a) { return a && !a.deleted_at; });
-  return { parts: gwpNorm_({ components: comps }).parts, att: att };
+  var req = d.request && typeof d.request === 'object' ? d.request : {};      // f831: 요청 사양 · 희망 발주일 · 납품일 · 출시일 · 목표 단가 · 샘플 수량은 상세의 request 에 있다
+  return { parts: gwpNorm_({ components: comps }).parts, att: att, g: gwpNorm_(Object.assign({}, pj, req)) };
 }
 /**
  * f589(담당자: 견적 입력한 게 GWP 견적 비교(구성품별 탭)에 안 넘어감): GWP 견적 · 샘플은 구성품마다 — 보낼 때 component_id 를 붙인다.
@@ -390,6 +394,8 @@ function apiGwpImport(items, since) {
       var link = c.web + '/projects/' + encodeURIComponent(g.id);
       // f583(담당자: 개발 요청에 사양(구성품)이 여럿이면 가져올 때부터 구성품마다 '업체 미정' 줄): 구성 = GWP 분류(없으면 기타) · 샘플안 = 구성품
       var dt0 = null; try { dt0 = gwpDetail_(g.id); } catch (eD0) { dt0 = null; }
+      // f831(담당자: GWP 에 요청 사양을 가득 썼는데 실행판엔 하나도 없음): 목록 API 에 빠진 칸은 상세(request)에서 채운다
+      if (dt0 && dt0.g) Object.keys(dt0.g).forEach(function (k) { if (k === 'parts' || k === 'id' || k === 'name') return; if (!str_(g[k]) && str_(dt0.g[k])) g[k] = dt0.g[k]; });
       var gp0 = g.parts.length ? g.parts : (dt0 && dt0.parts.length ? dt0.parts : []);
       var mk0 = gp0.length ? gwpPartSets_(g, gp0.map(function (p) { return Object.assign({}, p); }), function () { }) : [];
       var catOf = function (p) { var c = str_(p && p.cat); return c && !/^[a-z_]+$/i.test(c) ? c : '기타'; };

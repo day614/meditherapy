@@ -176,7 +176,7 @@ function gwpInSync_(apply, deadline) {
   if (!Object.keys(byG).length) return { 건너뜀: '연결된 프로젝트 없음' };
   var sh = gwpsTab_(RB_GWPIN_TAB, RB_GWPIN_HEAD), n = sh.getLastRow() - 1, at = {};
   if (n > 0) sh.getRange(2, 1, n, RB_GWPIN_HEAD.length).getValues().forEach(function (r, i) { if (str_(r[0])) at[str_(r[0])] = { row: i + 2, upd: str_(r[4]), rev: str_(r[8]), rej: str_(r[9]) }; });
-  var PV = PropertiesService.getScriptProperties(), force = PV.getProperty('rb.gwpInV') !== 'f579';      // f564: 판이 바뀐 첫 바퀴는 전부(요청 정보 받기)
+  var PV = PropertiesService.getScriptProperties(), force = PV.getProperty('rb.gwpInV') !== 'f831';      // f564: 판이 바뀐 첫 바퀴는 전부(요청 정보 받기)
   var PJ = gwpqGet_('/api/v1/projects?limit=500'), now = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm'), notes = [], rows = 0, left = 0;
   // f558: GWP 에서 바꾼 제품명 → 실행판 프로젝트명(목록만 보고 · 가져올 때 적어 둔 GWP 이름과 다를 때만 · 한 실행판 프로젝트에 GWP 둘이 붙은 건은 건너뜀)
   var renamed = [], nmOn = PV.getProperty('rb.gwpName') === 'on';      // 켜기 전엔 미리보기만 _실행판_GWP점검 'NAME' 줄에
@@ -206,7 +206,7 @@ function gwpInSync_(apply, deadline) {
     rej.forEach(function (h) { if (!oldRej[h.id]) add.push({ nk: 'pmemo', text: 'GWP ' + (h.act === 'advance' ? '단계 진행' + (h.from || h.to ? '(' + [stK(h.from), stK(h.to)].filter(String).join(' → ') + ')' : '') : h.act === 'reject' || /반려|reject/i.test(h.act) ? '반려 · 보완 요청' : h.act) + ' — ' + h.why + (h.who ? ' (' + h.who + (h.at ? ' · ' + h.at.slice(5).replace('-', '/') : '') + ')' : ''), ok: true }); });
     add.filter(function (a) { return a.ok; }).forEach(function (a) { notes.push(str_(p.code) + ' ' + a.text); });
     // f564: 요청 정보(요청부서 몫 — 개발 목적 · 일정 · 구성품마다 사양)도 GWP → 실행판. 실행판에서 사람이 고친 칸은 그대로(gwpReqSync_)
-    var reqSets = []; try { if (!REQM) REQM = readProgress_('sample').map; reqSets = gwpReqSync_(p, d, REQM['p:' + pk], add.filter(function (a) { return a.ok; }).map(function (a) { return a.text; })); } catch (eRq) { reqSets = []; }
+    var reqSets = []; try { if (!REQM) REQM = readProgress_('sample').map; reqSets = gwpReqSync_(p, d, REQM['p:' + pk], add.filter(function (a) { return a.ok; }).map(function (a) { return a.text; }), force && old && old.upd === upd); } catch (eRq) { reqSets = []; }
     if (reqSets.length) notes.push(str_(p.code) + ' 요청 정보 ' + reqSets.filter(function (s) { return s.sub.indexOf('_g:') !== 0; }).length + '칸');
     if (!apply) return;
     if (reqSets.length) { var meAs = RB_ME_AS, edOk = RB_EDITOR_OK; RB_ME_AS = 'GWP'; RB_EDITOR_OK = true; try { apiSampleProjInfo(pk, { id: 'p:' + pk, name: '' }, 'req', reqSets); reqN++; } catch (eRs) { notes.push(str_(p.code) + ' 요청 정보 실패 ' + eRs.message); } finally { RB_ME_AS = meAs; RB_EDITOR_OK = edOk; } }
@@ -215,7 +215,7 @@ function gwpInSync_(apply, deadline) {
     if (old) sh.getRange(old.row, 1, 1, line.length).setValues([line]); else sh.appendRow(line);
     rows++;
   });
-  if (apply) { try { CacheService.getScriptCache().remove('gwp:in2'); } catch (eC) { /* 넘어간다 */ } if (force && !left) PV.setProperty('rb.gwpInV', 'f579'); }
+  if (apply) { try { CacheService.getScriptCache().remove('gwp:in2'); } catch (eC) { /* 넘어간다 */ } if (force && !left) PV.setProperty('rb.gwpInV', 'f831'); }
   return apply ? { 받은프로젝트: rows, 요청정보맞춤: reqN, 남음: left, 진행기록에_남김: notes.length, 이름바꿈: renamed } : { 받을것: notes, 이름바꿀것: renamed, 안내: '단계 · 디자인 · 포장 사양은 GWP 에서 바뀐 프로젝트만 받아 둡니다' };
 }
 /**
@@ -225,10 +225,11 @@ function gwpInSync_(apply, deadline) {
  *  · 구성품은 GWP 구성품 전부(같은 이름은 재질로 구별) + 실행판에서 더한 구성은 그대로 · 내용 없는 '기본' 은 뺀다.
  *  돌려줌: apiSampleProjInfo 의 sets
  */
-function gwpReqSync_(p, d, rec, notes) {
+function gwpReqSync_(p, d, rec, notes, quiet) {
   var pj = (d && d.project) || {}, comps = Array.isArray(d && d.components) ? d.components : (Array.isArray(pj.components) ? pj.components : []);
   comps = comps.filter(function (c) { return c && !c.deleted_at; }).sort(function (a, b) { return (Number(a.sort) || 0) - (Number(b.sort) || 0); });
   var src = Object.assign({}, p || {}, pj, (d && typeof d === 'object') ? Object.keys(d).reduce(function (o, k) { if (d[k] == null || typeof d[k] !== 'object') o[k] = d[k]; return o; }, {}) : {});
+  if (d && d.request && typeof d.request === 'object') Object.keys(d.request).forEach(function (k) { if (d.request[k] != null && d.request[k] !== '') src[k] = d.request[k]; });      // f831: 요청 사양 · 일정 · 목표 단가 · 샘플 수량(상세 request) — 예전엔 빠져 받지 못했다
   src.components = comps;
   var g = gwpNorm_(src), want = {}, put = function (k, v) { if (str_(v)) want[k] = str_(v).slice(0, 2000); };
   put('dept', g.dept); put('reqBy', g.reqBy); put('reqAt', g.reqAt);
@@ -284,7 +285,7 @@ function gwpReqSync_(p, d, rec, notes) {
     if (next.join(',') !== cur0.join(',')) { sets.push({ sub: '_makes', val: next.join(',') }); makes.filter(function (m) { return cur0.indexOf(m) < 0; }).forEach(function (m) { chg.push('구성 추가 [' + m + ']'); }); }
   }
   // f565: GWP 에서 바뀐 것 표시 — 실행판 화면(목록 · 요청 정보)에 'GWP 변경' · [확인] 누르면 지운다. 확인 전에 또 바뀌면 이어 붙인다
-  if (chg.length || (notes && notes.length)) {
+  if (!quiet && (chg.length || (notes && notes.length))) {      // f831: 판이 바뀐 첫 바퀴(빠졌던 칸 채우기)는 'GWP 에서 바뀜' 표시 안 함
     var nw = {}; try { nw = JSON.parse(req._gwpNew || '{}') || {}; } catch (eN) { nw = {}; }
     var uniq = function (a) { var o = []; a.forEach(function (x) { if (x && o.indexOf(x) < 0) o.push(x); }); return o; };
     nw.at = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm'); nw.f = uniq((nw.f || []).concat(chg)).slice(-40); nw.n = uniq((nw.n || []).concat(notes || [])).slice(-10).map(function (x) { return String(x).slice(0, 120); });
