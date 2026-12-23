@@ -30855,7 +30855,8 @@ function dateSlots_(steps, cfg, mode) {
         if (!o || o.pending || !o.vendor) return;
         // f748: 차감 기준 수량 — 진행 중 = 발주수량(더 받았으면 입고수량) · 종결(잔량 마감 포함) = 실제 입고수량 · 취소 = 입고된 만큼만
         var oq = Number(o.qty) || 0, iq = Number(o.inQty) || 0, cx = !!o.cancelled || o.state === "취소", cl = !cx && (!!o.closed || o.state === "종결");
-        var bq = cx || cl ? iq : Math.max(oq, iq); if (!(bq > 0)) return;
+        var rmn = o.remain === "" || o.remain == null || !isFinite(Number(o.remain)) || (!(Number(o.remain) > 0) && !(iq > 0)) ? null : Math.max(0, Number(o.remain));      // 잔량 빈칸(0)이고 입고도 없으면 예전대로 발주수량      // f840: 진행 중이어도 발주잔량이 0(마감)이면 입고수량까지만 — 4차처럼 150,000 중 149,910 받고 잔량 0 인 건이 90개를 계속 잡던 것
+        var bq = cx || cl ? iq : rmn !== null ? iq + rmn : Math.max(oq, iq); if (!(bq > 0)) return;
         var bw = cx ? "취소 · 입고 " + mstFmt(iq) + " 기준" : cl ? (iq < oq ? "종결(잔량 마감) · 입고 " + mstFmt(iq) + " 기준" : "종결 · 입고 " + mstFmt(iq) + " 기준") : iq > oq ? (o.state || "진행") + " · 입고 " + mstFmt(iq) + "(발주보다 많음) 기준" : (o.state || "진행") + " · 발주수량 기준";
         var od = mstOrdIso(o), lkO = LK.o[o.id]; if (!od && !lkO) return;
         var pc = String(o.code || "").toUpperCase(); if (!pc || !BV_ALL[pc]) return;
