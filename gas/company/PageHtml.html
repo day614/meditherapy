@@ -9685,9 +9685,11 @@ function dateSlots_(steps, cfg, mode) {
   var SPD = {};            // 고치는 중(저장 전) — { 건ID: { req: {칸: 값}, qt: { 업체키: {칸: 값} } } }
   var QTEDIT = "";         // 견적 비교 고치는 중인 건ID
   /** GWP 에서 가져온 프로젝트 'NEW' 표시(f89 담당자) — 담당자를 정하고 업체를 1개 이상 넣을 때까지 */
+  // f829: 새로 가져온 건은 '_gwpChk'=new — 구매 담당자 누군가 [확인]을 누를 때까지 NEW (담당자 · 업체를 넣어도 남는다)
   function gwpBadge(r) {
-    var gw = sInfo(r, "req")._gwp || (r.pending && /GWP /.test(String(r.note || "")) ? "가져오는 중" : "");
+    var R0 = sInfo(r, "req"), gw = R0._gwp || (r.pending && /GWP /.test(String(r.note || "")) ? "가져오는 중" : "");
     if (!gw) return "";
+    if (R0._gwpChk) return R0._gwpChk === "new" ? ' <span class="gwpbadge new" title="GWP 대시보드에서 가져온 새 요청(' + esc(gw) + ') — 프로젝트를 열어 [확인]을 누르면 사라집니다">NEW</span>' : "";
     var own = (r.owners || [r.owner]).some(function (o) { return o && o !== "미지정"; });
     var ven = (r.vendors || []).some(function (g) { return g.name && g.name !== "업체 미정"; });
     if (own && ven) return "";
@@ -9946,6 +9948,17 @@ function dateSlots_(steps, cfg, mode) {
       ((o.n || []).length ? "<ul>" + (o.n || []).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "") +
       (DATA && DATA.canEdit === false ? "" : '<button type="button" class="btn btn-sm" data-gwpnewok="' + esc(row.id) + '">확인</button>') + "</div>";
   }
+  function spGwpChkBox(row) {      // f829: 가져온 새 요청 확인
+    if (!row || !row.projKey || sInfo(row, "req")._gwpChk !== "new") return "";
+    return '<div class="gwpnew"><b>GWP 에서 새로 가져온 요청</b> — 내용을 보고 [확인]을 누르면 목록의 NEW 가 사라집니다(누가 눌러도 모두에게서 사라짐) ' +
+      (DATA && DATA.canEdit === false ? "" : '<button type="button" class="btn btn-sm" data-gwpchkok="' + esc(row.id) + '">확인</button>') + "</div>";
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-gwpchkok]"); if (!b) return;
+    var row = rowById(b.getAttribute("data-gwpchkok")); if (!row) return;
+    var at = new Date(), pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    b.disabled = true; spInfoSave(row, "req", [{ sub: "_gwpChk", val: "확인 " + String((DATA && DATA.me) || "").split("@")[0] + " " + at.getFullYear() + "-" + pad(at.getMonth() + 1) + "-" + pad(at.getDate()) + " " + pad(at.getHours()) + ":" + pad(at.getMinutes()) }], function (o, er) { if (er) { b.disabled = false; return; } try { renderRun(); } catch (eR) { /* 넘어간다 */ } try { renderBoard(); } catch (eB) { /* 넘어간다 */ } });
+  }, true);
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-gwpnewok]"); if (!b) return;
     var row = rowById(b.getAttribute("data-gwpnewok")); if (!row) return;
@@ -9955,7 +9968,7 @@ function dateSlots_(steps, cfg, mode) {
     var ro = DATA && DATA.canEdit === false, R = sInfo(row, "req"), dirty = Object.keys(spDraft(row).req).length;
     var h = '<div class="spcard"><div class="spch"><b>요청 정보</b><span class="nghelp">GWP 제작 요청서 — 요청부서 · 목적 · 희망 일정 · 구성별 사양 · 목표 단가. 일정 탭의 예정일과 견적 비교의 목표 단가 대비에 쓰입니다.</span>' +
       (R._at ? '<span class="tlwho" style="margin-left:auto">' + esc(R._at + " · " + (R._by || "")) + "</span>" : "") + "</div>";
-    h += spGwpNewBox(row);      // f565: GWP 에서 바뀐 것
+    h += spGwpChkBox(row) + spGwpNewBox(row);      // f829 · f565: GWP 에서 바뀐 것
     // 시트에 쓰는 프로젝트 기본(제품명 · 품목코드 · 브랜드 · 링크) — 예전 머리의 [프로젝트 수정 ✎]을 여기로
     h += '<div class="spgrp">프로젝트 (시트)</div><div class="spsheet"><span><small>제품명</small><b>' + esc(row.name || "") + '</b></span><span><small>품목코드</small><b>' + esc(row.code || "—") + '</b></span><span><small>브랜드</small><b>' + esc(row.brand || "—") + '</b></span><span><small>링크</small><b>' + ((row.links || []).length ? (row.links || []).length + "개" : "—") + "</b></span>" +
       "</div>";      // f381: 고치기는 위쪽 [✎ 프로젝트 수정] 하나로(같은 창을 여는 단추가 둘이었다)
@@ -10486,7 +10499,7 @@ function dateSlots_(steps, cfg, mode) {
       '<div class="shrow"><span class="shk">최저 단가</span><span>' + (lows.length ? lows.join("<br>") : '<span class="nsub">견적을 넣으면 구성별로</span>') + "</span></div>" +
       (pickTxt.length ? '<div class="shrow"><span class="shk">선정 단가 · 납기</span><span>' + pickTxt.join("<br>") + "</span></div>" : "");
     var card2 = function (title, tab, body, cls) { return '<div class="spcard sphc' + (cls ? " " + cls : "") + '"><div class="spch"><b>' + title + "</b>" + (tab ? '<button type="button" class="btn-quiet btn-sm" data-sptab="' + tab + '">자세히</button>' : "") + "</div>" + body + "</div>"; };
-    var h = sampleStepper(row) + spGwpCard(row, OWg.map(waitLi)) + spGwpChk(row) + waitBox + '<div class="sphome2">' +
+    var h = sampleStepper(row) + spGwpChkBox(row) + spGwpCard(row, OWg.map(waitLi)) + spGwpChk(row) + waitBox + '<div class="sphome2">' +
       card2("요청 · 일정", "req", rqBody) + card2("구성 · 사양", "req", mkBody || '<p class="shmiss">구성이 없습니다</p>') + card2("소싱 현황", "qt", srcBody, "shsrc") + "</div>" +
       sProjMemoBlock(row) + sampleBlock(row) + spPoCard(row) +
       '<div class="spcard"><div class="spch"><b>최근 진행 이력</b><button type="button" class="btn-quiet btn-sm" data-sptab="hist">전체 보기</button></div>' + (function () { var ev = spEvents(row).slice(0, 8); return ev.length ? spEvList(ev) : '<p class="nghelp">기록이 없습니다.</p>'; })() + "</div>";

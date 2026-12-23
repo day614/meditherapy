@@ -419,6 +419,7 @@ function apiGwpImport(items, since) {
       put('_makes', makes.join(','));
       if (makes.length > 1) makes.forEach(function (m, mi) { put('_mkp:' + m, catOf(parts[mi])); });      // f583: 안 → 구성
       put('_gwp', g.code || g.id);
+      put('_gwpChk', 'new');      // f829: 구매 담당자가 [확인]을 누를 때까지 NEW
       apiSampleProjInfo(r.projKey, meta, 'req', sets);
       T.mark('요청서');
       try { gwpAttSync_(g.id, r.projKey, true); } catch (eAt) { /* 10분 작업이 다시 */ }
