@@ -728,7 +728,7 @@ function sampleViewsSync_(list) {
         .concat([Object.keys(PO).map(function (k) { var o = PO[k] || {}; return [o.doc, o.name, o.batch].filter(String).join(' '); }).join(' / '), str_(R._at), str_(R._by)]));
     }
     Object.keys(Q).forEach(function (vk) {
-      var q = Q[vk] || {}, num = function (v) { var n = Number(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return String(v == null ? '' : v).trim() === '' || isNaN(n) ? null : n; };
+      var q = Q[vk] || {}, num = qNum_;      // f826
       var up = num(q.unit) != null ? num(q.unit) : num(q.price);          // 단가 = [단가] + 단가 항목 합(화면이 unit 으로 남긴다)
       var cur = q.cur || 'KRW', rate = cur === 'KRW' ? 1 : num(q.rate), krw = up != null && rate != null ? up * rate : null;
       var fees = ['fSample', 'fMold', 'fPlate', 'fShip', 'fItems'].reduce(function (a, f) { return a + (num(q[f]) || 0); }, 0);     // fItems = 1회 비용 항목 합(화면이 저장 때 넣는다)

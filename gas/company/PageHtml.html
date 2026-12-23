@@ -9779,7 +9779,8 @@ function dateSlots_(steps, cfg, mode) {
   var md2 = function (d) { return d ? String(d).slice(2, 10).replace(/-/g, "/") : ""; };
   var dDiff = function (a, b) { return Math.round((new Date(a + "T00:00:00") - new Date(b + "T00:00:00")) / 864e5); };
   var won = function (n) { return isFinite(n) && n !== null ? "₩" + Math.round(n).toLocaleString() : "—"; };
-  function spNum(v) { var n = Number(String(v == null ? "" : v).replace(/[^0-9.\-]/g, "")); return String(v == null ? "" : v).trim() === "" || isNaN(n) ? null : n; }
+  /** f826: 견적 숫자 — 첫 숫자 하나만(천 단위 쉼표는 뗌). 예전엔 숫자 아닌 글자를 다 지워 "800 / 900 / 1" 이 8009001 로 붙었다 · "협의" 같은 글은 0 이었다 */
+  function spNum(v) { var s = String(v == null ? "" : v).trim(); if (!s) return null; s = s.replace(/(\d),(?=\d{3}(?!\d))/g, "$1"); var m = s.match(/\d+(?:\.\d+)?|\.\d+/); if (!m) return null; var n = Number(m[0]); return isNaN(n) ? null : (/^[-−]\s*[\d.]/.test(s) ? -n : n); }
 
   /* ---------- 요청 정보 ---------- */
   var REQ_F = [
@@ -11353,17 +11354,17 @@ function dateSlots_(steps, cfg, mode) {
   function waitTag(x, vk) {
     if (!x || !x.wait) return "";
     if (x.waitDone && waitGwp(x) && /\(GWP\)$/.test(String(x.waitBy || ""))) return ' <span class="waittag done">✓ GWP 회신 받음 ' + esc(String(x.waitDone).slice(5).replace("-", ".")) + (x.waitReply ? " — " + esc(x.waitReply) : "") + "</span>";
-    if (!x.waitDone && waitGwp(x)) { var lg = x.due ? waitLeft(x.due) : null, gS = gwprState(x, vk), gs = gS && gS.s, gHead = "⏳ GWP 회신 대기", gTip = "GWP 에 회신 요청으로 올라가 있습니다 — 요청부서가 GWP 에서 회신하면 저절로 닫힙니다", gOld = false;
+    if (!x.waitDone && waitGwp(x)) { var lg = x.due ? waitLeft(x.due) : null, gS = gwprState(x, vk), gs = gS && gS.s, gHead = "⏳ 요청부서 답 기다리는 중(GWP)", gTip = "GWP 에 회신 요청으로 올라가 있습니다 — 요청부서가 GWP 에서 회신하면 저절로 닫힙니다", gOld = false;
       if (gs && gs.st === "보냄" && gs.sent) {      // f611: 언제 보냈고 며칠째 회신이 없는지
         var gD = String(gs.sent).slice(0, 10), gAgo = -waitLeft(gD); gOld = gAgo >= 7;
-        gHead = "⏳ GWP로 보냄 " + gD.slice(5).replace("-", ".") + " · 회신 없음 " + (gAgo > 0 ? gAgo + "일" : "(오늘 보냄)");
+        gHead = "⏳ 요청부서 답 기다리는 중 · GWP로 " + gD.slice(5).replace("-", ".") + " 요청 · " + (gAgo > 0 ? gAgo + "일째 답 없음" : "오늘 요청");      // f826: 우리가 받을 회신인지 헷갈린다(담당자) — 누가 누구에게
         if (gs.rn) gHead += " · 다시 요청 " + String(gs.rs || "").slice(5, 10).replace("-", ".") + (gs.rn > 1 ? "(" + gs.rn + "번)" : "");
         gTip = "GWP 로 보낸 시각 " + gs.sent + (gs.rn ? "\n다시 요청 " + gs.rn + "번 · 마지막 " + gs.rs : "") + "\n요청부서가 GWP 에서 회신하면 저절로 닫힙니다";
       } else if (gS && gS.loaded && !gs) { gHead = "⏳ GWP로 올리는 중"; gTip = "10분 안에 GWP 회신 요청으로 올라갑니다"; }
-      return ' <span class="waittag' + ((lg != null && lg < 0) || (lg == null && gOld) ? " late" : "") + '" title="' + esc(gTip) + '">' + esc(gHead) + (x.due ? " · 기한 " + esc(x.due.slice(5).replace("-", ".")) + (lg < 0 ? " (" + -lg + "일 지남)" : lg === 0 ? " (오늘)" : " (D-" + lg + ")") : "") + "</span>"; }
+      return ' <span class="waittag' + ((lg != null && lg < 0) || (lg == null && gOld) ? " late" : "") + '" title="' + esc(gTip) + '">' + esc(gHead) + (x.due ? " · 답 기한 " + esc(x.due.slice(5).replace("-", ".")) + (lg < 0 ? " (" + -lg + "일 지남)" : lg === 0 ? " (오늘)" : " (D-" + lg + ")") : "") + "</span>"; }
     if (x.waitDone) return ' <span class="waittag done">✓ ' + esc(waitNm(x.wait)) + " 회신 받음 " + esc(String(x.waitDone).slice(5).replace("-", ".")) + (x.waitReply ? " — " + esc(x.waitReply) : "") + "</span>";
     var l = x.due ? waitLeft(x.due) : null;
-    return ' <span class="waittag' + (l != null && l < 0 ? " late" : "") + '">⏳ ' + esc(waitNm(x.wait)) + " 대기" + (x.due ? " · 기한 " + esc(x.due.slice(5).replace("-", ".")) + (l < 0 ? " (" + -l + "일 지남)" : l === 0 ? " (오늘)" : " (D-" + l + ")") : "") + "</span>";
+    return ' <span class="waittag' + (l != null && l < 0 ? " late" : "") + '">⏳ ' + esc(String(waitNm(x.wait)).replace(/\s*회신$/, "")) + " 답 기다리는 중" + (x.due ? " · 답 기한 " + esc(x.due.slice(5).replace("-", ".")) + (l < 0 ? " (" + -l + "일 지남)" : l === 0 ? " (오늘)" : " (D-" + l + ")") : "") + "</span>";
   }
   /** 이 프로젝트의 역요청 대기 — 업체 진행 기록 + 프로젝트 비고 */
   function sampleWaits(row) {

@@ -72,7 +72,7 @@ function apiNegoData() {
  */
 function negoSampleQuotes_() {
   var p = readProgress_('sample'), out = [];
-  var num = function (v) { var n = Number(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return String(v == null ? '' : v).trim() === '' || isNaN(n) ? null : n; };
+  var num = qNum_;      // f826
   (p.raw || []).slice(1).forEach(function (r) {
     var notes = {}; try { notes = JSON.parse(r[7] || '{}'); } catch (e) { notes = {}; }
     var Q = {}; try { Q = JSON.parse(notes['i:qt'] || '{}'); } catch (e2) { Q = {}; }

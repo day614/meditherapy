@@ -102,7 +102,7 @@ function gwpsPlan_() {
       try { Q = JSON.parse(((rec || {}).notes || {})['i:qt'] || '{}') || {}; } catch (eQt) { Q = {}; }
       var qk = Object.keys(Q).filter(function (k) { return k.charAt(0) !== '_' && Q[k] && str_(Q[k].name) === adopt.vendor && str_(Q[k].hide) !== '1' && str_(Q[k].st) !== '제외' && (!adopt.make || k.indexOf(adopt.make + '::') === 0 || str_(Q[k].make) === adopt.make); })[0]
         || Object.keys(Q).filter(function (k) { return k.charAt(0) !== '_' && Q[k] && str_(Q[k].name) === adopt.vendor; })[0];
-      var q = qk ? Q[qk] : {}, num = function (s) { var t = String(s == null ? '' : s).replace(/[^0-9.\-]/g, ''); return t === '' || isNaN(Number(t)) ? null : Number(t); };
+      var q = qk ? Q[qk] : {}, num = qNum_;      // f826
       var unit = num(q.unit) != null ? num(q.unit) : num(q.price), moq = num(q.moq), qty = num(q.qty);
       if (!vid2) skip.push(g.code + ' 부자재 확정 ' + adopt.vendor + ' — GWP 업체 목록에 없음');
       else {

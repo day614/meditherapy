@@ -957,7 +957,7 @@ function gwpqPlan_() {
   if (!Object.keys(link).length) return { list: out, skip: ['GWP 와 연결된 프로젝트가 없습니다'] };
   var V = gwpVendors_();
   var Pm = readProgress_('sample').map, today = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
-  var num = function (v) { var t = String(v == null ? '' : v).replace(/[^0-9.\-]/g, ''); return String(v == null ? '' : v).trim() === '' || t === '' || isNaN(Number(t)) ? null : Number(t); };
+  var num = qNum_;      // f826
   var yn = function (v) { v = str_(v); return v === '포함' ? true : v === '별도' ? false : null; };
   Object.keys(link).forEach(function (pk) {
     var rec = Pm['p:' + pk]; if (!rec) return;
