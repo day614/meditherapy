@@ -267,6 +267,10 @@ function diagRoute_(e) {
     // 반쯤 들어간 품목 BOM 줄 지우기(Migrate.gs) — 미리보기 → 1회용 적용 주소
     return diagApplyRoute_(e, 'bomdrop', function (apply) { return bomDropPartial_(e.parameter.code, apply); });
   }
+  if (e && e.parameter && e.parameter.diag === 'vendscan' && typeof vendScan_ === 'function') {      // f843: 업체명 통일 — 어디에 어떤 이름이(읽기만)
+    var vs; try { requireAdmin_(); vs = vendScan_(); } catch (err) { vs = { 오류: err.message }; }
+    return ContentService.createTextOutput(JSON.stringify(vs, null, 1)).setMimeType(ContentService.MimeType.TEXT);
+  }
   if (e && e.parameter && e.parameter.diag === 'gwpstat' && typeof gwpStat_ === 'function') {      // f263: GWP 자동 연동 상태(읽기만)
     var gs; try { requireAdmin_(); gs = gwpStat_(); } catch (err) { gs = { 오류: err.message }; }
     return ContentService.createTextOutput(JSON.stringify(gs, null, 1)).setMimeType(ContentService.MimeType.TEXT);

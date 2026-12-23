@@ -3473,6 +3473,54 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
 <script>
 (function () {
   "use strict";
+  /* f843(담당자 "전체화면 업체명 통일화 — BOM · 발주 · 소싱 · 재고 · 업체평가, 과거 건까지"): 업체명 통일.
+     서버 응답 · Supabase 읽기 · 이 브라우저 저장본이 화면에 들어오는 길목에서 업체 칸(vendor · mk · loc · 업체명 · 제조사 …)을 한 이름으로 바꾼다.
+     규칙: ① (주) · ㈜ · 주식회사 · Co.,Ltd 떼기 ② 같은 회사 다른 표기는 VN_MAP ③ 중국 업체는 '중국 이름'. 서버 Choices.gs vnFix_ 와 같은 규칙(저장할 때도 통일) */
+  var VN_MAP = {"코스메카코리아":"코스메카","다원전자":"다원","신원피엔피":"신원피앤피","펌택코리아":"펌텍코리아","펌택":"펌텍코리아","ips":"아이피에스","hc에이치씨":"에이치씨","럭스팩코리아":"럭스팩","창신플라텍":"창신","에이바이오머티리얼즈":"에이바이오","그린피엔엘":"위드그린피엔엘","승명":"승명실업","성진":"성진인쇄","콜마":"한국콜마",
+    "중국히어로":"중국 HERO","중국hero":"중국 HERO","중국acetec":"중국 ACE-TEC","guangdongacetec":"중국 ACE-TEC","중국guangdongacetec":"중국 ACE-TEC","중국tinda":"중국 TINDA","tindaguangzhouplastic":"중국 TINDA","중국tindaguangzhouplastic":"중국 TINDA",
+    "중국qiaolei":"중국 QIAOLEI","guangdongqiaoleipackagingtechnology":"중국 QIAOLEI","중국guangdongouxinmaypacktech":"중국 옥시메이","guangdongouxinmaypacktech":"중국 옥시메이","중국aoxinmei":"중국 옥시메이","중국옥시메이":"중국 옥시메이","중국oux":"중국 옥시메이",
+    "중국hongxin":"중국 홍씬","중국홍씬":"중국 홍씬","홍씬":"중국 홍씬","중국shangaofeng":"중국 SHANGAOFENG"};
+  var VN_KEYS = { vendor: 1, vendors: 1, mk: 1, loc: 1, maker: 1, supplier: 1, place: 1, vend: 1, "업체": 1, "업체명": 1, "제조사": 1, "매입처": 1, "보관처": 1, "협력사": 1, "거래처": 1 };
+  var VN_C = {}, VN_GSR = /Mst|Bom|bom|Qc|Quality|Item|Stock|MatInb|Vev|Vendor|Close|Portal|Vacation|Choice/;
+  function vnKey(s) { return String(s).toLowerCase().replace(/[\s.,·_\-()（）\[\]]/g, ""); }
+  function vnFix(s) {
+    if (typeof s !== "string" || !s) return s;
+    if (VN_C.hasOwnProperty(s)) return VN_C[s];
+    var t = s.replace(/\s+/g, " ").trim(), t0 = t;
+    t = t.replace(/^(\(주\)|㈜|주식회사|\(유\)|유한회사)\s*/, "").replace(/\s*(\(주\)|㈜|주식회사|\(유\)|유한회사)$/, "").replace(/,?\s*(co\.?\s*,?\s*(ltd|limited)\.?|limited|inc\.?|corp\.?)$/i, "").trim() || t0;
+    var k = vnKey(t), out = t;
+    if (VN_MAP.hasOwnProperty(k)) out = VN_MAP[k];
+    else { var m = /^중국\s*[_(（]?\s*(.*?)\s*[)）]?$/.exec(t); if (m && m[1] && !/[()]/.test(m[1])) out = "중국 " + (/[a-z]/i.test(m[1]) ? m[1].toUpperCase() : m[1]); }
+    VN_C[s] = out; return out;
+  }
+  function vnWalk(o, d) {
+    if (!o || typeof o !== "object" || (d = d || 0) > 14) return o;
+    if (Array.isArray(o)) { for (var i = 0; i < o.length; i++) if (o[i] && typeof o[i] === "object") vnWalk(o[i], d + 1); return o; }
+    for (var k in o) {
+      if (!Object.prototype.hasOwnProperty.call(o, k)) continue;
+      var v = o[k];
+      if (VN_KEYS[k] === 1) {
+        if (typeof v === "string") { if (v) o[k] = vnFix(v); }
+        else if (Array.isArray(v) && v.length && typeof v[0] === "string") { var seen = {}; o[k] = v.map(vnFix).filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; }); }
+        else if (v && typeof v === "object") vnWalk(v, d + 1);
+      } else if (v && typeof v === "object") vnWalk(v, d + 1);
+    }
+    return o;
+  }
+  try {      // Supabase 직접 읽기(JSON)도 같은 길목으로
+    (function () {
+      var of = window.fetch; if (!of || of.__vn) return;
+      var nf = function (u, o) {
+        return of.apply(this, arguments).then(function (r) {
+          try {
+            if (r && /supabase\.co/.test(String((u && u.url) || u)) && typeof r.json === "function") { var oj = r.json.bind(r); r.json = function () { return oj().then(function (j) { try { return vnWalk(j); } catch (e) { return j; } }); }; }
+          } catch (e) { /* 그대로 */ }
+          return r;
+        });
+      };
+      nf.__vn = 1; window.fetch = nf;
+    })();
+  } catch (eVF) { /* 넘어간다 */ }
 
   /* ── 속도 기록: 서버 호출마다 부른 때부터 응답이 올 때까지(네트워크 · 서버 · 화면 다시 그리기 전) 걸린 시간을 잰다.
    *    1분마다 모아서 서버 캐시에 보낸다(시트에 안 씀) — 관리자가 ?diag=perflog 로 본다. ── */
@@ -3639,7 +3687,7 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
           if (finished) return;
           if (res && typeof res === "object" && res.__once === "running") { onFail(new Error("응답 없음"), true); return; }      // 같은 저장이 서버에서 아직 도는 중 — 조금 뒤 같은 번호로 다시 묻는다
           if (res && typeof res === "object" && res.__once === "nores") res = null;
-          finished = true; unpend(); fin(); perfLog(name, performance.now() - t0, true, res); bomSaveBadge(name, performance.now() - t0, res); if (okF) okF(res, uo);
+          finished = true; unpend(); fin(); if (VN_GSR.test(name) && args.indexOf("sample") < 0) { try { res = vnWalk(res); } catch (eVn) { /* 그대로 */ } } perfLog(name, performance.now() - t0, true, res); bomSaveBadge(name, performance.now() - t0, res); if (okF) okF(res, uo);
         };
         var onFail = function (err, fromSrv) {      // fromSrv: 서버 길(google.script.run)의 실패만 저절로 다시 — 직접 저장(RB_DIRECT)의 실패는 그쪽이 이미 판단한 것
           if (finished) return;
@@ -4623,6 +4671,7 @@ function dateSlots_(steps, cfg, mode) {
     }
     setTimeout(bootTail, 0);
     if (!window.__perfBoot) { window.__perfBoot = 1; setTimeout(function () { perfLog("첫 화면 표시(페이지 열고)", performance.now(), true); }, 0); }
+    if (d && d.rows && (d.mode ? d.mode === "po" : (typeof m !== "undefined" ? m : mode) === "po")) { try { vnWalk(d.rows); } catch (eVn) { /* 넘어간다 */ } }      // f843: 업체명 통일
     DATA = d;
     primeLines(d);
     if (!(d.timing && (d.timing.cached || d.timing.snapshot))) lastSync = Date.now();   // 시트에서 막 읽은 값
@@ -4787,6 +4836,7 @@ function dateSlots_(steps, cfg, mode) {
         Object.keys(PROV_KEEP).forEach(function (id) { var k = PROV_KEEP[id]; if (have[id] || Date.now() > k.until) { delete PROV_KEEP[id]; return; } d.rows.push(k.row); });
       }
     } catch (ePk) { /* 넘어간다 */ }
+    if (d && d.rows && (d.mode ? d.mode === "po" : (typeof m !== "undefined" ? m : mode) === "po")) { try { vnWalk(d.rows); } catch (eVn) { /* 넘어간다 */ } }      // f843: 업체명 통일
     DATA = d;
     primeLines(d);
     // 지금 탭 것만 바꾼다. 다른 탭(발주 ↔ 샘플)에 미리 받아 둔 것까지 지우면
@@ -6178,6 +6228,7 @@ function dateSlots_(steps, cfg, mode) {
     try { poPendFromBoot(d); } catch (ePp) { /* 넘어간다 */ }
     if (!d || (d.mode && d.mode !== m)) return;
     if (isSnapData(d)) snapStale = true;           // 저장본 화면 — 최신 값이 올 때까지 일괄 고치기 등은 막는다
+    if (d && d.rows && (d.mode ? d.mode === "po" : (typeof m !== "undefined" ? m : mode) === "po")) { try { vnWalk(d.rows); } catch (eVn) { /* 넘어간다 */ } }      // f843: 업체명 통일
     DATA = d;
     primeLines(d);
     MODEDATA[m] = d;
@@ -23377,6 +23428,7 @@ function dateSlots_(steps, cfg, mode) {
     var sxApply = function () { if (bvSetXPut(sx.x, true)) { PO_BOMP = {}; bomAllRedraw(); } };
     var allPut = function (m) {
       bomAllEnsure.busy = 0; bomAllEnsure.at = Date.now();
+      try { vnWalk(m); } catch (eVn) { /* 넘어간다 */ }      // f843
       BV_ALL = m || {}; PO_BOMP = {};
       bvPickRefresh();
       try { if (mode === "po" && currentId && !$("view-run").hidden) qualDraw(); } catch (eQ) { /* 넘어간다 */ }
@@ -31811,7 +31863,7 @@ function dateSlots_(steps, cfg, mode) {
   var MST = { d: null, err: "", busy: 0, f: { buy: "", mk: "", loc: "", q: "", un: false, lt: "", ltv: "" }, up: null, ed: null, sel: {}, dsp: [] };
   try { (function () { var m = JSON.parse(localStorage.getItem("rb.mstDsp") || "null"); if (m && Array.isArray(m.list)) { MST.dsp = m.list; MST.ddb = !!m.ddb; } })(); } catch (eD) { /* 넘어간다 */ }
   function mstShown() { var v = $("view-mst"); return !!(v && !v.hidden); }
-  function mstK(s) { return String(s == null ? "" : s).replace(/\(주\)|㈜|주식회사|\s/g, "").toUpperCase(); }
+  function mstK(s) { return String(s == null ? "" : vnFix(String(s))).replace(/\(주\)|㈜|주식회사|\s/g, "").toUpperCase(); }
   function mstC(c) { return String(c == null ? "" : c).toUpperCase().replace(/\s/g, ""); }
   function mstN(v) { if (v === "" || v == null) return 0; var n = Number(String(v).replace(/[, ]/g, "")); return isNaN(n) ? 0 : n; }
   function mstMemGet() { try { var o = JSON.parse(localStorage.getItem("rb.mst2") || "null"); return o && o.rows ? o : null; } catch (e) { return null; } }
@@ -33758,6 +33810,7 @@ function dateSlots_(steps, cfg, mode) {
     gsr().withSuccessHandler(function (r) {
       vevLoad.on = 0; VEV.err = "";
       var old = vevListSig(VEV.list, VEV.vend), L = vevListSort(r && r.list || []);      // f695: 같은 내용이면 다시 그리지 않음(열고 몇 초 뒤 목록이 바뀌어 보이던 것)
+      try { (L || []).forEach(function (x) { if (x && x.v) x.v = vnFix(x.v); }); if (r && r.vend) r.vend = vevVendFix(r.vend); } catch (eVn) { /* 넘어간다 */ }      // f843
       VEV.list = L; if (r && r.vend) VEV.vend = r.vend; if (r && r.tt != null) VEV.tt = r.tt ? 1 : 0;
       try { localStorage.setItem("rb.vevList", JSON.stringify(VEV.list)); } catch (e) { /* 넘어감 */ }
       if (!VEV.tpl || VEV.tpl.v !== r.tplV) vevTplLoad(); else if (old !== vevListSig(VEV.list, VEV.vend) && !VEV.cur && !VEV.vdirty && !VEV.set) vevDraw();
@@ -33820,7 +33873,9 @@ function dateSlots_(steps, cfg, mode) {
 
   /* ----- 그리기 ----- */
   /** 업체 묶음 열쇠 — (주) · 주식회사 · 띄어쓰기 · 대소문자 차이는 같은 업체 */
-  function vevVk(v) { return String(v || "").replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|[\s()]/g, "").toLowerCase(); }
+  /** f843: 예전 업체 키(통일 전 이름)로 저장된 업체 종합의견을 통일한 이름 키로 — 같은 업체가 둘이면 늦게 쓴 것 */
+  function vevVendFix(o) { var n = {}; Object.keys(o || {}).forEach(function (k) { var nk = vevVk(k), x = o[k]; if (!n[nk] || String((x && x.at) || "") > String((n[nk] && n[nk].at) || "")) n[nk] = x; }); return n; }
+  function vevVk(v) { return String(vnFix(String(v || "")) || "").replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|[\s()]/g, "").toLowerCase(); }
   function vevGroups(L) {
     var G = [], M = {};
     (L || []).forEach(function (o) { var k = vevVk(o.v) || "(업체명 없음)"; if (!M[k]) { M[k] = { k: k, v: o.v, list: [] }; G.push(M[k]); } M[k].list.push(o); });
@@ -34354,6 +34409,7 @@ function dateSlots_(steps, cfg, mode) {
     if (!v || !Array.isArray(v.list)) return false;
     var old = vevListSig(VEV.list, VEV.vend);
     v.list = vevListSort(v.list);
+    try { (v.list || []).forEach(function (x) { if (x && x.v) x.v = vnFix(x.v); }); v.vend = vevVendFix(v.vend || {}); } catch (eVn) { /* 넘어간다 */ }      // f843
     VEV.list = v.list; VEV.recs = v.recs || {}; VEV.vend = v.vend || {}; VEV.pubTop = v.top || ""; if (v.db) VEV.db = 1;
     if (from !== "mem") { try { localStorage.setItem("rb.vevPub", JSON.stringify(v)); } catch (e) { /* 기억 못 해도 됨 */ } }
     return old !== vevListSig(VEV.list, VEV.vend);
@@ -34444,7 +34500,7 @@ function dateSlots_(steps, cfg, mode) {
   function vevRecGet(id, ok, no) {
     var r = VEV.recs && VEV.recs[id], l = (VEV.list || []).filter(function (x) { return x.id === id; })[0];
     if (r && (!l || l.at === r.at)) { var c = JSON.parse(JSON.stringify(r)); c.a = c.a || {}; vevOldEnsure(c, function () { ok(c); }); return; }
-    gsr().withSuccessHandler(function (x) { x.a = x.a || {}; (VEV.recs || (VEV.recs = {}))[id] = JSON.parse(JSON.stringify(x)); vevOldEnsure(x, function () { ok(x); }); })
+    gsr().withSuccessHandler(function (x) { x.a = x.a || {}; if (x.v) x.v = vnFix(x.v); (VEV.recs || (VEV.recs = {}))[id] = JSON.parse(JSON.stringify(x)); vevOldEnsure(x, function () { ok(x); }); })
       .withFailureHandler(function (e) { no(e); }).apiVevGet(id);
   }
   /** 업체의 평가 내용 모두 */

@@ -191,7 +191,7 @@ function writeStatusRows_(sh, C, kc, list) {
     put(S.doc, f.doc || '');                 // 빈 행에 걸린 품의번호 수식이 엉뚱한 번호를 만들지 않게
     put(S.brand, brandFix_(f.brand)); put(S.channel, f.channel || ''); put(S.code, f.code ? asText_(f.code) : '');
     put(S.batch, asText_(f.batch || '')); put(S.name, asText_(f.name)); put(S.qty, qty);      // 글자 그대로(날짜 · 숫자로 바뀌지 않게)
-    put(S.vendor, f.vendor || ''); put(S.price, price); put(S.owner, f.owner || '');
+    put(S.vendor, vnFix_(f.vendor || ''));      /* f843 */ put(S.price, price); put(S.owner, f.owner || '');
     put(S.ordered, f.ordered || '');
     put(S.due, f.due ? sheetDateTok_(f.due, ref) : '');
     // 새 발주는 입고예정 = 입고목표(규칙). 예전에는 잔금 예정 줄을 거쳐서만 채워, 잔금이 없거나 지급예정을 못 읽으면 빈칸이었다
@@ -1061,7 +1061,7 @@ function editOrder_(statusRow, expect, patch, opt) {
     put('cat', S.cat, '구분', t('cat', 30));
     put('brand', S.brand, '브랜드', brandFix_(t('brand')));
     put('channel', S.channel, '채널', t('channel'));
-    put('vendor', S.vendor, '업체명', t('vendor'));
+    put('vendor', S.vendor, '업체명', vnFix_(t('vendor')));      // f843
     put('memo', S.memo, '비고', asText_(t('memo', 500)));
     put('due', S.due, '입고목표', t('due') ? sheetDateTok_(t('due'), ref) : '');      // 입고예정은 그대로(진행 중 입고예정은 따로 바꾼다)
     if (has('owner') && cOwner >= 0) { put('owner', cOwner, '구매 담당', t('owner', 40)); ownerChanged = true; }

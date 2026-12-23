@@ -2037,7 +2037,7 @@ function flushVer_() {
 }
 /** p = 진행 기록(체크 · 날짜) · l = 지급 줄 · r = 발주 DB(시트) — 화면은 바뀐 것만 다시 읽는다 */
 /** 화면 코드 판 번호. 화면(브라우저 쪽) 코드를 바꿔 배포할 때마다 올린다 — 열어 둔 옛 화면에 새로고침 안내가 뜬다. */
-var RB_BUILD = '2026-12-23f842';      // 2026-11-23 점검 수정 반영
+var RB_BUILD = '2026-12-23f843';      // 2026-11-23 점검 수정 반영
 /** f189: Supabase 사본(지급 · 샘플 · 마감 · 이슈 등)은 사본 칸 모양이 바뀐 판 뒤에 만든 것이면 믿는다 — 예전엔 배포마다(판이 바뀌면) 사본을 버려
  *  누가 화면을 다시 열고 1분 작업이 전체 맞추기를 할 때까지 저장이 느린 예전 길로 갔다(하루 배포가 잦아 5~9초 저장이 이어짐). 시트가 앞섰는지는 dirty · 지문이 따로 본다. */
 var RB_MIRROR_MIN_N = 150;
@@ -4487,6 +4487,7 @@ function statusColsReset_() {
 function statusSameVal_(cur, seen) {
   var a = cur instanceof Date ? fmtDate_(cur) : str_(cur), b = str_(seen);
   if (a === b || norm_(a) === norm_(b)) return true;
+  if (a && b && typeof vnFix_ === 'function' && vnFix_(a) === vnFix_(b)) return true;      // f843: 업체명 통일(화면은 통일한 이름을 보고 있음)
   if (a === '' || b === '') return false;
   var da = toDate_(cur), db = toDate_(seen);
   if (da && db && da.getMonth() === db.getMonth() && da.getDate() === db.getDate()) return true;   // 'MM/DD' 처럼 연도 없는 표기
