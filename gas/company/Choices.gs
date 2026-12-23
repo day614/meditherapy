@@ -161,7 +161,7 @@ function brandFix_(v) { var s = str_(v); return RB_BRAND_ALIAS.hasOwnProperty(s)
 var RB_BRAND_FIX_PROP = 'fix.brand1028';
 
 /* f843(담당자 "전체화면 업체명 통일화"): 업체명 통일 규칙 — 화면(PageHtml vnFix)과 같다. 저장할 때 업체명을 이 이름으로 · 동시 수정 확인도 같은 업체면 같은 값으로 */
-var RB_VN_MAP = {"우성":"우성플라테크","씨앤씨":"씨앤씨인터내셔널","웰코스춘천공장":"웰코스","코스메카코리아":"코스메카","다원전자":"다원","신원피엔피":"신원피앤피","펌택코리아":"펌텍코리아","펌택":"펌텍코리아","ips":"아이피에스","hc에이치씨":"에이치씨","럭스팩코리아":"럭스팩","창신플라텍":"창신","에이바이오머티리얼즈":"에이바이오","그린피엔엘":"위드그린피엔엘","승명":"승명실업","성진":"성진인쇄","콜마":"한국콜마",
+var RB_VN_MAP = {"씨엔씨":"씨앤씨인터내셔널","씨엔씨인터내셔널":"씨앤씨인터내셔널","우성":"우성플라테크","씨앤씨":"씨앤씨인터내셔널","웰코스춘천공장":"웰코스","코스메카코리아":"코스메카","다원전자":"다원","신원피엔피":"신원피앤피","펌택코리아":"펌텍코리아","펌택":"펌텍코리아","ips":"아이피에스","hc에이치씨":"에이치씨","럭스팩코리아":"럭스팩","창신플라텍":"창신","에이바이오머티리얼즈":"에이바이오","그린피엔엘":"위드그린피엔엘","승명":"승명실업","성진":"성진인쇄","콜마":"한국콜마",
     "중국히어로":"중국 HERO","중국hero":"중국 HERO","중국acetec":"중국 ACE-TEC","guangdongacetec":"중국 ACE-TEC","중국guangdongacetec":"중국 ACE-TEC","중국tinda":"중국 TINDA","tindaguangzhouplastic":"중국 TINDA","중국tindaguangzhouplastic":"중국 TINDA",
     "중국qiaolei":"중국 QIAOLEI","guangdongqiaoleipackagingtechnology":"중국 QIAOLEI","중국guangdongouxinmaypacktech":"중국 옥시메이","guangdongouxinmaypacktech":"중국 옥시메이","중국aoxinmei":"중국 옥시메이","중국옥시메이":"중국 옥시메이","중국oux":"중국 옥시메이",
     "중국hongxin":"중국 홍씬","중국홍씬":"중국 홍씬","홍씬":"중국 홍씬","중국shangaofeng":"중국 SHANGAOFENG"};
