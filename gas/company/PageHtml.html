@@ -19153,6 +19153,24 @@ function dateSlots_(steps, cfg, mode) {
     if (MI_OPEN && !BV_ALL) bomAllEnsure("now");
     miRender();
   }
+  /** f836(담당자: 부자재 재고에서 발주건과 연결한 게 발주 상세 BOM 입고 현황에 들어가야): mstUse() 의 이 발주 몫 { BOM 자재코드: { q, w[] } } · 재고를 아직 안 읽었으면 null(읽고 다시 그림) */
+  function miStk(row) {
+    try {
+      if (typeof mstUse !== "function" || typeof MST === "undefined") return null;
+      if (!MST.d || !MST.d.rows) { if (typeof mstLoad === "function" && !miStk.ask) { miStk.ask = 1; mstLoad(false, function () { try { miRender(); } catch (e) { /* 넘어간다 */ } }); } return null; }
+      if (MST.d.mem && typeof mstLoad === "function" && !miStk.ask) { miStk.ask = 1; mstLoad(false, function () { try { miRender(); } catch (e) { /* 넘어간다 */ } }); }
+      var U = mstUse(), o = {};
+      Object.keys(U.by).forEach(function (k) {
+        var u = U.by[k];
+        u.list.forEach(function (x) {
+          if (x.off || x.id !== row.id || !(x.need > 0)) return;
+          var c = x.via || u.code, t = o[c] = o[c] || { q: 0, w: [] };
+          t.q += x.need; t.w.push((u.mk || "") + " " + u.code + " " + mstFmt(x.need) + "개" + (x.made ? " (생산에 씀 " + mstFmt(x.made) + " · 남은 예약 " + mstFmt(x.resv) + ")" : "") + (x.lk ? " · 건 발주" : " · 저절로 잡힘"));
+        });
+      });
+      return o;
+    } catch (e) { return null; }
+  }
   function matInbBlock(row) {
     if (mode !== "po" || !row || !row.code) return "";
     miEnsure(row); miGrab();
@@ -19168,7 +19186,7 @@ function dateSlots_(steps, cfg, mode) {
   }
   function miInner(row) {
     var mats = miMats(row), open = MI_OPEN;
-    var sums = (mats || []).map(function (m) { return miSumOf(row, m); });
+    var sums = (mats || []).map(function (m) { return miSumOf(row, m); }), SK = miStk(row);      // f836: 부자재 재고에서 이 발주 몫
     var nDone = sums.filter(function (s, i) { return mats[i].need > 0 && s.inQ >= mats[i].need; }).length, nLink = sums.filter(function (s) { return s.lk.id; }).length;
     var head = '<button type="button" class="mihead" data-mitoggle aria-expanded="' + (open ? "true" : "false") + '">' +
       '<span class="mitw">' + (open ? "▾" : "▸") + "</span> <b>BOM 자재 입고</b>" +
@@ -19180,7 +19198,8 @@ function dateSlots_(steps, cfg, mode) {
     var ro = DATA.canEdit === false || rowLocked(row), busyA = MI.busy ? " disabled" : "";
     var body = mats.map(function (m, i) {
       var s = sums[i], lk = s.lk, mine = ((MI.st && MI.st.lines) || []).filter(function (x) { return x.code === m.code; });
-      var cls = s.inQ >= m.need && m.need > 0 ? " midone" : (s.inQ > 0 ? " mipart" : "");
+      var sk = SK && SK[m.code], hv = Math.max(s.inQ, sk ? sk.q : 0), lf = sk ? miQty(m.need - hv) : s.left;      // f836: 입고 기록과 재고 몫 중 큰 쪽을 확보로(같은 자재를 두 번 세지 않게)
+      var cls = hv >= m.need && m.need > 0 ? " midone" : (hv > 0 ? " mipart" : "");
       var tr = '<tr class="mimat' + cls + '" data-mic="' + esc(m.code) + '">' +
         '<td class="mc"><b>' + esc(m.code) + "</b></td>" +
         '<td class="mn" title="' + esc(m.name + (m.vendor ? " · " + m.vendor : "")) + '">' + esc(m.name || "-") + (m.vendor ? ' <small class="count-note">' + esc(m.vendor) + "</small>" : "") + "</td>" +
@@ -19188,7 +19207,8 @@ function dateSlots_(steps, cfg, mode) {
         '<td class="mb"><span class="mibuy' + (m.buy === "사급" ? " sg" : "") + '">' + esc(m.buy) + "</span></td>" +
         '<td class="q" title="발주수량 ' + esc(commaNum(row.qty)) + " × 소요량 " + esc(miFmt(m.per)) + '">' + miFmt(m.need) + "</td>" +
         '<td class="q">' + (s.wait ? "…" : miFmt(s.inQ)) + "</td>" +
-        '<td class="q' + (s.left > 0 ? "" : " mizero") + '">' + (s.wait ? "…" : (s.left < 0 ? "+" + miFmt(-s.left) + " 초과" : miFmt(s.left))) + "</td>" +
+        '<td class="q" title="' + esc(sk ? "부자재 재고에서 이 발주 몫\n" + sk.w.join("\n") : SK ? "부자재 재고에 이 발주에 걸린 몫 없음" : "부자재 재고 불러오는 중") + '">' + (SK ? (sk ? '<a href="#" data-mstgo="' + esc(m.code) + '">' + miFmt(sk.q) + "</a>" : "-") : "…") + "</td>" +
+        '<td class="q' + (lf > 0 ? "" : " mizero") + '">' + (s.wait ? "…" : (lf < 0 ? "+" + miFmt(-lf) + " 초과" : miFmt(lf))) + "</td>" +
         '<td class="x">' + (lk.id || ro ? "" : '<button type="button" class="btn btn-sm" data-miadd="' + esc(m.code) + '"' + busyA + ">+ 입고</button>") + "</td></tr>";
       var det = "";
       // 사급 연결(사급이거나 연결을 저장한 자재) — 골라 바꾸기
@@ -19232,15 +19252,15 @@ function dateSlots_(steps, cfg, mode) {
         }
         if (rowsH) det += '<table class="milines"><colgroup><col style="width:120px"><col style="width:96px"><col><col style="width:120px"><col style="width:96px"></colgroup><thead><tr><th>입고일</th><th>수량</th><th>메모</th><th>적은 사람</th><th></th></tr></thead><tbody>' + rowsH + "</tbody></table>";
       }
-      return tr + (det ? '<tr class="midet"><td colspan="8">' + det + "</td></tr>" : "");
+      return tr + (det ? '<tr class="midet"><td colspan="9">' + det + "</td></tr>" : "");
     }).join("");
     var msg = MI.err ? '<span class="mierr">' + esc(MI.err) + "</span>" : (MI.msg ? '<span class="lnmsg">' + esc(MI.msg) + "</span>" : "");
     return head + '<div class="mibody">' +
-      '<p class="mihint">' + esc(mats.at ? mats.at + "차" : "최종 차수") + " BOM 기준 · 필요 = 발주수량 " + esc(commaNum(row.qty || 0)) + " × 소요량 · <b>수량만 적습니다(금액 없음 — AP 금액에 안 들어감)</b>" +
+      '<p class="mihint">' + esc(mats.at ? mats.at + "차" : "최종 차수") + " BOM 기준 · 필요 = 발주수량 " + esc(commaNum(row.qty || 0)) + " × 소요량 · 재고 = 부자재 재고에서 이 발주 몫(남음은 입고 · 재고 중 큰 쪽을 뺌) · <b>수량만 적습니다(금액 없음 — AP 금액에 안 들어감)</b>" +
         (mats.snap ? " · 저장해 둔 BOM 으로 보는 중(최신 확인 중)" : "") + "</p>" +
       (MI.loading && !MI.st ? '<p class="count-note">자재 입고를 불러오는 중…</p>' : "") +
-      '<div class="lntabwrap"><table class="lntab mitab"><colgroup><col style="width:112px"><col><col style="width:64px"><col style="width:56px"><col style="width:78px"><col style="width:78px"><col style="width:86px"><col style="width:70px"></colgroup>' +
-      "<thead><tr><th>자재코드</th><th>품목명</th><th>구분</th><th>매입</th><th>필요</th><th>입고</th><th>남음</th><th></th></tr></thead><tbody>" + body + "</tbody></table></div>" +
+      '<div class="lntabwrap"><table class="lntab mitab"><colgroup><col style="width:112px"><col><col style="width:64px"><col style="width:56px"><col style="width:78px"><col style="width:78px"><col style="width:86px"><col style="width:86px"><col style="width:70px"></colgroup>' +
+      "<thead><tr><th>자재코드</th><th>품목명</th><th>구분</th><th>매입</th><th>필요</th><th>입고</th><th title=\"부자재 재고(제조사 재고파일)에서 이 발주에 건 · 저절로 잡힌 몫 — 부자재 재고 화면과 같은 계산\">재고(이 발주)</th><th>남음</th><th></th></tr></thead><tbody>" + body + "</tbody></table></div>" +
       '<div class="lnacts"><button type="button" class="btn-quiet btn-sm" data-mireload' + busyA + ">다시 불러오기</button>" + msg + "</div></div>";
   }
   /** AP 업데이트 칸 아래 — 자재 입고 수량 요약(보기만 · 금액 계산과 무관) */
