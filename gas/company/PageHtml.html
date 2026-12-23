@@ -9786,7 +9786,7 @@ function dateSlots_(steps, cfg, mode) {
 
   /* ---------- 요청 정보 ---------- */
   var REQ_F = [
-    ["기본 정보", [["dept", "요청부서"], ["reqBy", "요청 담당자"], ["reqAt", "요청일", "date"], ["purpose", "개발 목적 · 행사 (용도 · 행사명 · 증정 조건)", "area"]]],
+    ["기본 정보", [["dept", "요청부서"], ["reqBy", "요청 담당자"], ["reqAt", "요청일", "date"], ["purpose", "개발 목적 · 행사 (용도 · 행사명 · 증정 조건)", "area"], ["gspec", "요청 사양 (GWP 요청서 전체)", "area"]]],      // f835: GWP 요청 사양 전문을 맨 위에
     ["수량", [["tqty", "목표(예상) 수량"], ["sampleQty", "샘플 필요 수량"]]],
     ["리드타임 (출시일에서 거꾸로 계산)", [["massLead", "양산 리드타임(일) — 발주 → 입고"], ["prepDays", "입고 → 출시 준비(일)"]]],
     ["일정 (예정)", [["wantSample", "샘플 희망일", "date"], ["pickBy", "업체 선정 목표일", "date"], ["wantPo", "희망 발주일", "date"], ["wantMass", "양산 완료 희망일", "date"], ["wantIn", "희망 납품(입고)일", "date"], ["launch", "출시 예정일", "date"]]],

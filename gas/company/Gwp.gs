@@ -414,6 +414,7 @@ function apiGwpImport(items, since) {
       var sets = [], put = function (k, v) { if (str_(v)) sets.push({ sub: k, val: str_(v) }); };
       put('dept', g.dept); put('reqBy', g.reqBy); put('reqAt', g.reqAt);
       put('purpose', [g.purpose, g.event ? '행사: ' + g.event : '', g.target ? '대상 고객: ' + g.target : ''].filter(String).join('\n'));
+      put('gspec', g.spec);      // f835: 요청 사양 전문(요청 정보 맨 위)
       put('tqty', g.tqty); put('wantPo', g.wantPo); put('wantMass', g.wantMass); put('wantIn', g.wantIn); put('launch', g.launch);
       put('etc', g.etc);
       // f528: 새 입력 양식 구성품은 목록 API 에 비어 온다 — 상세(/projects/{id})에서 받는다 · 첨부(이미지 · 자료)는 이름을 기타 요청사항에

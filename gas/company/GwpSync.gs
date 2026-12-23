@@ -176,7 +176,7 @@ function gwpInSync_(apply, deadline) {
   if (!Object.keys(byG).length) return { 건너뜀: '연결된 프로젝트 없음' };
   var sh = gwpsTab_(RB_GWPIN_TAB, RB_GWPIN_HEAD), n = sh.getLastRow() - 1, at = {};
   if (n > 0) sh.getRange(2, 1, n, RB_GWPIN_HEAD.length).getValues().forEach(function (r, i) { if (str_(r[0])) at[str_(r[0])] = { row: i + 2, upd: str_(r[4]), rev: str_(r[8]), rej: str_(r[9]) }; });
-  var PV = PropertiesService.getScriptProperties(), force = PV.getProperty('rb.gwpInV') !== 'f834';      // f564: 판이 바뀐 첫 바퀴는 전부(요청 정보 받기)
+  var PV = PropertiesService.getScriptProperties(), force = PV.getProperty('rb.gwpInV') !== 'f835';      // f564: 판이 바뀐 첫 바퀴는 전부(요청 정보 받기)
   var PJ = gwpqGet_('/api/v1/projects?limit=500'), now = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm'), notes = [], rows = 0, left = 0;
   // f558: GWP 에서 바꾼 제품명 → 실행판 프로젝트명(목록만 보고 · 가져올 때 적어 둔 GWP 이름과 다를 때만 · 한 실행판 프로젝트에 GWP 둘이 붙은 건은 건너뜀)
   var renamed = [], nmOn = PV.getProperty('rb.gwpName') === 'on';      // 켜기 전엔 미리보기만 _실행판_GWP점검 'NAME' 줄에
@@ -185,7 +185,7 @@ function gwpInSync_(apply, deadline) {
   try { PJ = PJ.slice().sort(function (a, b) { return str_(b.updated_at) < str_(a.updated_at) ? -1 : str_(b.updated_at) > str_(a.updated_at) ? 1 : 0; }); } catch (eSo) { /* 그대로 */ }      // f833: 최근에 바뀐 GWP 프로젝트부터(밀릴 때 새 요청이 먼저 채워지게)
   var REQM = null, reqN = 0;
   // f832: 판이 바뀐 첫 바퀴(force)는 50초씩 나눠 도는데 매번 처음부터 다시 읽어 끝나지 않았다 — 이번 바퀴에 읽은 프로젝트를 적어 두고 건너뛴다
-  var FD = {}; if (force) { try { FD = JSON.parse(PV.getProperty('rb.gwpInDone.f834') || '{}') || {}; } catch (eFd) { FD = {}; } }
+  var FD = {}; if (force) { try { FD = JSON.parse(PV.getProperty('rb.gwpInDone.f835') || '{}') || {}; } catch (eFd) { FD = {}; } }
   var SID = {}; try { var R = gwpsRows_(L); Object.keys(R).forEach(function (pk) { R[pk].forEach(function (x) { SID[x.sid] = x; }); }); } catch (eR) { /* 넘어간다 */ }
   PJ.forEach(function (p) {
     var pk = byG[p.id]; if (!pk) return;
@@ -219,8 +219,8 @@ function gwpInSync_(apply, deadline) {
     rows++;
     if (force && apply) FD[p.id] = 1;
   });
-  if (force && apply) { try { if (left) PV.setProperty('rb.gwpInDone.f834', JSON.stringify(FD)); else PV.deleteProperty('rb.gwpInDone.f834'); try { PV.deleteProperty('rb.gwpInDone'); } catch (eDd) { /* 없음 */ } } catch (eFs) { /* 넘어간다 */ } }
-  if (apply) { try { CacheService.getScriptCache().remove('gwp:in2'); } catch (eC) { /* 넘어간다 */ } if (force && !left) PV.setProperty('rb.gwpInV', 'f834'); }
+  if (force && apply) { try { if (left) PV.setProperty('rb.gwpInDone.f835', JSON.stringify(FD)); else PV.deleteProperty('rb.gwpInDone.f835'); try { PV.deleteProperty('rb.gwpInDone'); } catch (eDd) { /* 없음 */ } } catch (eFs) { /* 넘어간다 */ } }
+  if (apply) { try { CacheService.getScriptCache().remove('gwp:in2'); } catch (eC) { /* 넘어간다 */ } if (force && !left) PV.setProperty('rb.gwpInV', 'f835'); }
   return apply ? { 받은프로젝트: rows, 요청정보맞춤: reqN, 남음: left, 진행기록에_남김: notes.length, 이름바꿈: renamed } : { 받을것: notes, 이름바꿀것: renamed, 안내: '단계 · 디자인 · 포장 사양은 GWP 에서 바뀐 프로젝트만 받아 둡니다' };
 }
 /**
@@ -240,6 +240,7 @@ function gwpReqSync_(p, d, rec, notes, quiet) {
   put('dept', g.dept); put('reqBy', g.reqBy); put('reqAt', g.reqAt);
   put('purpose', [g.purpose, g.event ? '행사: ' + g.event : '', g.target ? '대상 고객: ' + g.target : ''].filter(String).join('\n'));
   put('tqty', g.tqty); put('wantPo', g.wantPo); put('wantMass', g.wantMass); put('wantIn', g.wantIn); put('launch', g.launch); put('etc', g.etc);
+  put('gspec', g.spec);      // f835
   put('sampleQty', g.sampleQty); put('wantSample', g.sampleWant);      // f565: 샘플 필요 수량 · 샘플 희망일
   var makes = [];
   if (g.parts.length) { var parts = g.parts.slice(); if (g.spec) parts[0] = Object.assign({}, parts[0], { spec: [g.spec, parts[0].spec].filter(String).join('\n') }); makes = gwpPartSets_(g, parts, put); }
@@ -301,7 +302,7 @@ function gwpReqSync_(p, d, rec, notes, quiet) {
   if (!str_(req._gwp) && (g.code || str_(p && p.code))) sets.push({ sub: '_gwp', val: g.code || str_(p.code) });
   return sets;
 }
-var GWP_REQ_LBL = { dept: '요청부서', reqBy: '요청 담당자', reqAt: '요청일', purpose: '제작 목적', tqty: '목표 수량', sampleQty: '샘플 필요 수량', wantSample: '샘플 희망일', qty: '수량', wantPo: '희망 발주일', wantMass: '양산 완료 희망일', wantIn: '희망 납품일', launch: '출시 예정일', etc: '기타 요청사항',
+var GWP_REQ_LBL = { gspec: '요청 사양', dept: '요청부서', reqBy: '요청 담당자', reqAt: '요청일', purpose: '제작 목적', tqty: '목표 수량', sampleQty: '샘플 필요 수량', wantSample: '샘플 희망일', qty: '수량', wantPo: '희망 발주일', wantMass: '양산 완료 희망일', wantIn: '희망 납품일', launch: '출시 예정일', etc: '기타 요청사항',
   size: '규격', material: '재질', color: '색상 · 인쇄', pack: '포장 방식', tprice: '목표 단가', spec: '사양 메모' };
 function gwpReqLabel_(k) { var i = k.indexOf('@'), b = i > 0 ? k.slice(0, i) : k; return (i > 0 ? '[' + k.slice(i + 1) + '] ' : '') + (GWP_REQ_LBL[b] || b); }
 /** 받은 내용을 실행판 진행 기록에(업체 = tl:업체 · 프로젝트 = pmemo) */
