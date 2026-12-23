@@ -4635,6 +4635,7 @@ function dateSlots_(steps, cfg, mode) {
     setTimeout(bootTail, 0);
     if (!window.__perfBoot) { window.__perfBoot = 1; setTimeout(function () { perfLog("첫 화면 표시(페이지 열고)", performance.now(), true); }, 0); }
     if (d && d.rows && (d.mode ? d.mode === "po" : (typeof m !== "undefined" ? m : mode) === "po")) { try { vnWalk(d.rows); } catch (eVn) { /* 넘어간다 */ } }      // f843: 업체명 통일
+    else if (d && d.rows) { try { spVnFix(d.rows); } catch (eVs) { /* 넘어간다 */ } }      // f846: 소싱도
     DATA = d;
     primeLines(d);
     if (!(d.timing && (d.timing.cached || d.timing.snapshot))) lastSync = Date.now();   // 시트에서 막 읽은 값
@@ -4799,6 +4800,7 @@ function dateSlots_(steps, cfg, mode) {
       }
     } catch (ePk) { /* 넘어간다 */ }
     if (d && d.rows && (d.mode ? d.mode === "po" : (typeof m !== "undefined" ? m : mode) === "po")) { try { vnWalk(d.rows); } catch (eVn) { /* 넘어간다 */ } }      // f843: 업체명 통일
+    else if (d && d.rows) { try { spVnFix(d.rows); } catch (eVs) { /* 넘어간다 */ } }      // f846: 소싱도
     DATA = d;
     primeLines(d);
     // 지금 탭 것만 바꾼다. 다른 탭(발주 ↔ 샘플)에 미리 받아 둔 것까지 지우면
@@ -6127,6 +6129,7 @@ function dateSlots_(steps, cfg, mode) {
     if (!d || (d.mode && d.mode !== m)) return;
     if (isSnapData(d)) snapStale = true;           // 저장본 화면 — 최신 값이 올 때까지 일괄 고치기 등은 막는다
     if (d && d.rows && (d.mode ? d.mode === "po" : (typeof m !== "undefined" ? m : mode) === "po")) { try { vnWalk(d.rows); } catch (eVn) { /* 넘어간다 */ } }      // f843: 업체명 통일
+    else if (d && d.rows) { try { spVnFix(d.rows); } catch (eVs) { /* 넘어간다 */ } }      // f846: 소싱도
     DATA = d;
     primeLines(d);
     MODEDATA[m] = d;
@@ -8871,6 +8874,49 @@ function dateSlots_(steps, cfg, mode) {
   function sExp(q) { touched(); return q ? { v: q.vendor || "업체 미정", d: q.reqAt || "", sid: q.sid || "" } : null; }
   /** 그 시트 줄(회차)의 샘플ID */
   function sidOf(row, sheetRow) { var h = sheetRow ? findReq(row, sheetRow) : null; return h && h.q ? (h.q.sid || "") : ""; }   // 샘플 시트 저장 직전에 불린다 — 읽던 옛 결과가 방금 바꾼 화면을 덮지 않게(touched)
+  /* f846(담당자 "소싱도 업체명 통일해"): 소싱 건의 업체 카드 · 회차 업체명을 통일한 이름으로. 이름이 달라 둘로 나뉘었던 같은 업체 카드는 하나로 합치고,
+     업체 키로 저장된 진행 메모(tl:업체키) · 견적(i:qt 의 업체키)도 통일한 키로 옮겨 합친다(화면에서 — 저장본의 옛 키는 그대로, 새로 쓰면 통일한 키로) */
+  function spVnFix(rows) {
+    (rows || []).forEach(function (row) {
+      if (!row) return;
+      if (typeof row.vendor === "string" && row.vendor) row.vendor = vnFix(row.vendor);
+      var V = row.vendors, KM = {};      // 옛 업체키 → 통일한 업체키(이 건에 실제 있던 이름으로 — '(주)두코'의 옛 키 '주두코'처럼 이름에서 못 되돌리는 것)
+      var km = function (nm) { if (nm && nm !== "업체 미정") KM[sampleVKey(nm)] = sampleVKey(vnFix(String(nm))); };
+      if (Array.isArray(V) && V.length) {
+        var by = {}, out = [];
+        V.forEach(function (g) {
+          if (!g) return;
+          km(g.name); if (g.name && g.name !== "업체 미정") g.name = vnFix(String(g.name));
+          (g.reqs || []).forEach(function (q) { if (q && q.vendor) { km(q.vendor); q.vendor = vnFix(String(q.vendor)); } });
+          var k = sampleVKey(g.name);
+          if (by[k]) { by[k].reqs = (by[k].reqs || []).concat(g.reqs || []); by[k]._vm = 1; } else { by[k] = g; out.push(g); }
+        });
+        out.forEach(function (g) { if (g._vm) { delete g._vm; try { g.status = sampleVStatus(g.reqs || []); } catch (eS) { /* 그대로 */ } } });
+        row.vendors = out;
+      }
+      var n = row.notes; if (!n || typeof n !== "object") return;
+      Object.keys(n).forEach(function (k) {
+        if (k.indexOf("tl:") !== 0) return;
+        var ok0 = k.slice(3), nk = "tl:" + (KM[ok0] || sampleVKey(vnFix(ok0))); if (nk === k) return;
+        var A = [], B = []; try { A = JSON.parse(n[k] || "[]"); } catch (e1) { A = []; } try { B = JSON.parse(n[nk] || "[]"); } catch (e2) { B = []; }
+        var seen = {}, M = (Array.isArray(B) ? B : []).concat(Array.isArray(A) ? A : []).filter(function (x) { var t = JSON.stringify(x); if (seen[t]) return false; seen[t] = 1; return true; });
+        M.sort(function (x, y) { return String((x && x.at) || "") < String((y && y.at) || "") ? -1 : String((x && x.at) || "") > String((y && y.at) || "") ? 1 : 0; });
+        n[nk] = JSON.stringify(M); delete n[k];
+      });
+      if (n["i:qt"]) {
+        try {
+          var Q = JSON.parse(n["i:qt"]) || {}, Q2 = {}, ch = 0;
+          Object.keys(Q).forEach(function (k) {
+            var i = k.indexOf("::"), pre = i > 0 ? k.slice(0, i + 2) : "", rest = i > 0 ? k.slice(i + 2) : k, j = rest.indexOf("~~"), vk = j < 0 ? rest : rest.slice(0, j), opt = j < 0 ? "" : rest.slice(j);
+            var nk = pre + (KM[vk] || sampleVKey(vnFix(vk))) + opt; if (nk !== k) ch = 1;
+            if (!(nk in Q2) || nk === k) Q2[nk] = Q[k];      // 통일한 키로 이미 저장된 값이 있으면 그것(새로 쓴 것)
+          });
+          if (ch) n["i:qt"] = JSON.stringify(Q2);
+        } catch (eQ) { /* 그대로 */ }
+      }
+    });
+    return rows;
+  }
   function sampleVKey(name) { return String(name || "").replace(/[\s()]/g, "").toLowerCase().slice(0, 60); }
   /** 업체 카드 타임라인: 시트의 요청 · 샘플수신 · 견적수신 + 사람이 적은 진행상황 한 줄 — 날짜순 */
   var TLEDIT = "";          // 진행 목록에서 고치는 중인 줄(m|업체키|번호 · a|시트행|req/done/quote)
@@ -18233,7 +18279,11 @@ function dateSlots_(steps, cfg, mode) {
     var ro = DATA.canEdit === false;
     var tr = C.lines.map(function (x) {
       return "<tr" + (x.have > 0 ? "" : ' class="mizero"') + '><td class="mc"><b>' + esc(x.m.code) + '</b></td><td style="white-space:normal;word-break:keep-all">' + esc(x.m.name || "-") + "</td>" +
-        '<td style="white-space:normal">' + esc(x.m.vendor || "-") + (x.hold && x.hold.replace(/\s|\(주\)|㈜/g, "") !== String(x.m.vendor || "").replace(/\s|\(주\)|㈜/g, "") ? '<br><small class="count-note">재고: ' + esc(x.hold) + "</small>" : "") + "</td><td>" + esc(x.m.type || "-") + (x.des ? ' <small class="mibuy">디자인</small>' : "") + "</td>" +
+        (function () {      // f846(담당자: 턴키면 제조사가 크게 · 자재 업체는 아래 작게) — 사급은 자재 업체가 크게 · 재고 가진 곳은 아래 작게
+          var tk = x.m.buy !== "사급", big = tk ? (x.hold || row.vendor || x.m.vendor || "-") : (x.m.vendor || "-"), sm = tk ? (x.m.vendor || "") : (x.hold ? "재고: " + x.hold : "");
+          if (sm && mstK(sm.replace(/^재고: /, "")) === mstK(big)) sm = "";
+          return '<td style="white-space:normal">' + esc(big) + (sm ? '<br><small class="count-note">' + esc(sm) + "</small>" : "") + "</td>";
+        })() + "<td>" + esc(x.m.type || "-") + (x.des ? ' <small class="mibuy">디자인</small>' : "") + "</td>" +
         '<td><span class="mibuy' + (x.m.buy === "사급" ? " sg" : "") + '">' + esc(x.m.buy) + "</span></td>" +
         '<td class="q"' + (x.alt ? ' title="같은 구분 대체 자재 — 위 줄과 합쳐서 잔량 필요까지만 셈"' : "") + ">" + (x.alt ? '<small class="count-note">(위와 합침)</small>' : miFmt(x.needL)) + '</td><td class="q" title="' + esc(x.src ? "보유 근거: " + x.src : "입고 · 재고 없음") + '">' + miFmt(x.have) + "</td>" +
         '<td class="q" title="' + esc(x.pr.src) + '">' + (x.pr.v ? cxW(x.pr.v) : "-") + '</td><td class="q">' + cxW(x.amt) + '</td><td class="q"><b>' + cxW(x.amtC) + "</b></td></tr>";
@@ -18246,7 +18296,7 @@ function dateSlots_(steps, cfg, mode) {
         (ro ? "" : '<button type="button" class="btn btn-sm btn-solid" data-cxsave>저장</button>') +
         (D.at ? ' <small class="count-note">' + esc(String(D.by || "").split("@")[0] + " " + D.at) + "</small>" : "") + '<span class="lnmsg" id="cxmsg"></span></div>' +
       '<div class="lntabwrap"><table class="lntab mitab"><colgroup><col style="width:104px"><col style="min-width:220px"><col style="width:110px"><col style="width:90px"><col style="width:56px"><col style="width:86px"><col style="width:86px"><col style="width:64px"><col style="width:100px"><col style="width:100px"></colgroup>' +
-      "<thead><tr><th>자재코드</th><th>품목명</th><th>업체(BOM)</th><th>구분</th><th>매입</th><th>잔량 필요</th><th>보유</th><th>단가</th><th>금액(잔량)</th><th>금액(검토 " + commaNum(C.cq) + ")</th></tr></thead><tbody>" + tr +
+      "<thead><tr><th>자재코드</th><th>품목명</th><th>업체</th><th>구분</th><th>매입</th><th>잔량 필요</th><th>보유</th><th>단가</th><th>금액(잔량)</th><th>금액(검토 " + commaNum(C.cq) + ")</th></tr></thead><tbody>" + tr +
       sumRow("원료비" + (C.raw ? "" : " (미입력)"), C.rawL, C.rawC) + sumRow("디자인 연결 자재(단상자 · 라벨 등)", C.des, C.desC) + sumRow("기타 부자재", C.oth, C.othC) +
       sumRow("<b>취소 비용 합계</b>", C.tot, C.totC) + "</tbody></table></div>" +
       (C.noP ? '<p class="mierr">단가를 못 찾은 자재 ' + C.noP + "종 — 금액 0 으로 셈(BOM 단가를 넣으면 잡힙니다)</p>" : "") + "</div>";
