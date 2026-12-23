@@ -30780,7 +30780,7 @@ function dateSlots_(steps, cfg, mode) {
             // f753(담당자 "진행 중인 발주건이 있으면 그 발주건을 걸 수 있게"): 재고에 손으로 건 발주(LK)는 발주일 · 업체 · 턴키/사급과 상관없이 그 발주 몫을 뺀다.
             //   걸지 않은 발주는 예전(f744)대로 — 턴키 재고 · 그 제조사 발주 · 발주일이 기준일 뒤인 것만.
             var lk = !!(LK.k[k] && LK.k[k][o.id]), xo = !lk && !!(LK.k[k] && LK.k[k]["x:" + o.id]);      // f796(담당자 '발주 연결한 건 취소'): 저절로 잡힌 발주를 [빼기] 하면 연결 목록에 'x:발주ID' — 목록엔 흐리게 남기고 차감 안 함      // f755: 건 발주는 그 발주 차수 BOM(발주에서 확정한 BOM)대로 — 재고파일 구분 · 최신 BOM 과 상관없이 뺀다
-            if (!lk && (t.sag || m.buy === "사급" || !od || !mstMkHit(t.mk, o.vendor) || (t.base && od <= t.base))) return;
+            if (!lk && (t.sag || m.buy === "사급" || !od || !mstMkHit(t.mk, o.vendor) || (t.base && od <= t.base && (cx || cl)))) return;      // f838: 기준일 전 발주라도 진행 중이면(아직 안 만든 몫) 재고를 잡는다 — 종결 · 취소만 뺀다
             //   뺄 제품 수량 = 기준 수량 − 기준일까지 들어온 제품(그만큼은 이미 생산에 써서 재고파일에 없음). 기준일 뒤 입고분 = 생산에 씀 · 아직 안 들어온 분 = 예약
             var pre = t.base && (!od || od <= t.base), rb = !t.base ? 0 : ins.guess === null ? (pre ? iq : 0) : ins.upTo(t.base), pq = Math.max(0, bq - rb);
             if (!(pq > 0)) return;
