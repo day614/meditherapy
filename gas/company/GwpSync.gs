@@ -182,6 +182,7 @@ function gwpInSync_(apply, deadline) {
   var renamed = [], nmOn = PV.getProperty('rb.gwpName') === 'on';      // 켜기 전엔 미리보기만 _실행판_GWP점검 'NAME' 줄에
   try { renamed = gwpNameSync_(PJ, byG, apply && nmOn); } catch (eNm) { renamed = ['오류 ' + eNm.message]; }
   if (apply && !nmOn && !PV.getProperty('rb.gwpNamePrev')) { PV.setProperty('rb.gwpNamePrev', '1'); try { var shN = ss_().getSheetByName('_실행판_GWP점검') || ss_().insertSheet('_실행판_GWP점검'); shN.getRange(shN.getLastRow() + 1, 1, 1, 3).setValues([['NAME', new Date().toISOString(), JSON.stringify({ 바꿀것: renamed, 예: PJ.slice(0, 3).map(function (p) { return { code: p.code, keys: Object.keys(p).join(','), name: gwpPick_(p, GWP_F.name) }; }) }).slice(0, 45000)]]); } catch (eP) { /* 넘어간다 */ } }
+  try { PJ = PJ.slice().sort(function (a, b) { return str_(b.updated_at) < str_(a.updated_at) ? -1 : str_(b.updated_at) > str_(a.updated_at) ? 1 : 0; }); } catch (eSo) { /* 그대로 */ }      // f833: 최근에 바뀐 GWP 프로젝트부터(밀릴 때 새 요청이 먼저 채워지게)
   var REQM = null, reqN = 0;
   // f832: 판이 바뀐 첫 바퀴(force)는 50초씩 나눠 도는데 매번 처음부터 다시 읽어 끝나지 않았다 — 이번 바퀴에 읽은 프로젝트를 적어 두고 건너뛴다
   var FD = {}; if (force) { try { FD = JSON.parse(PV.getProperty('rb.gwpInDone') || '{}') || {}; } catch (eFd) { FD = {}; } }
