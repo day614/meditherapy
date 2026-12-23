@@ -336,6 +336,7 @@ function gwpSplitSpec_(spec, parts) {
   var key = tk.map(function (L) { var o = L.filter(function (w) { return cnt[w] < parts.length; }); return { ws: o.filter(function (w) { return w.length > 1; }), whole: o.join('') }; });
   var com = [];
   items.forEach(function (x) {
+    if (x.loose) { com.push(x.t); return; }      // 번호 없는 줄은 공통
     var flat = x.t.replace(/\s+/g, ''), sc = key.map(function (k) { var n = 0; if (k.whole && flat.indexOf(k.whole) > -1) n += 2; k.ws.forEach(function (w) { if (x.t.indexOf(w) > -1) n++; }); return n; });
     var best = Math.max.apply(null, sc), who = sc.filter(function (v) { return v === best; }).length;
     if (best > 0 && who === 1) { var i = sc.indexOf(best); out.by[i] = [out.by[i], x.t].filter(String).join('\n'); out.hit++; }
@@ -346,10 +347,10 @@ function gwpSplitSpec_(spec, parts) {
   return out;
 }
 /** f852: 이미 가져온 GWP 프로젝트 — 첫 안 요청 사양에 통째로 붙었던 공통 요청 사양을 안마다 나눠 다시 넣는다(사람이 고친 칸은 그대로) */
-function gwpResplit_(apply) {
+function gwpResplit_(apply, only) {
   var R = readProgress_('sample').map, res = [];
   Object.keys(R).forEach(function (id) {
-    if (!/^p:/.test(id)) return;
+    if (!/^p:/.test(id) || (only && id !== 'p:' + only)) return;
     var req; try { req = JSON.parse(((R[id] && R[id].notes) || {})['i:req'] || '{}') || {}; } catch (e) { return; }
     var gs = str_(req.gspec), mk = String(req._makes || '').split(',').map(function (x) { return x.trim(); }).filter(String);
     if (!gs || mk.length < 2) return;
