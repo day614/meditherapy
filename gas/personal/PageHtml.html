@@ -30786,12 +30786,22 @@ function dateSlots_(steps, cfg, mode) {
             if (!(pq > 0)) return;
             var aq = Math.max(0, Math.min(pq, iq - rb)), rq = Math.max(0, pq - aq);
             var need = miQty(m.per * pq), used = miQty(m.per * aq), resv;
-            if (lk) { if (t.rem == null) t.rem = t.qty; need = Math.min(need, Math.max(0, t.rem)); used = Math.min(used, need); t.rem -= need; if (!(need > 0)) return; }      // 사급: 재고 남은 만큼만(모자란 몫은 자재 발주)
-            resv = Math.max(0, need - used);
+            resv = Math.max(0, need - used);      // f837: 재고보다 많이 잡는 몫은 아래에서 입고 먼저 잡은 발주부터 나눠 깎는다
             var st = (lk ? (t.sag ? "새 발주 재고 쓰기 · " : "건 발주 · ") + "이 발주 BOM(" + (o.batch || "?") + ") " + (m.via ? m.via + "(같은 " + (m.type || "구분") + ") " : "") + (m.buy || "턴키") + (typeof bomConfDone === "function" ? (bomConfDone(o) ? " 확정" : " 미확정") : "") + " · " : "") + (pre ? "기준일 전 발주 · " : "") + bw + (rb > 0 ? " − 기준일까지 입고 " + mstFmt(rb) : "") + (resv > 0 && cx === false && !cl ? " · 생산 전 " + mstFmt(rq) + "개분 예약" : "");
             var u = out.by[k] = out.by[k] || { used: 0, list: [] };
-            if (!xo) u.used += need; u.list.push({ off: xo, id: o.id, p: pc, name: o.name || "", batch: o.batch || "", qty: oq, inq: iq, bq: bq, rb: rb, pq: pq, per: m.per, need: need, made: used, resv: resv, pre: !!pre, lk: lk, buy: m.buy || "턴키", via: m.via || "", at: od || "-", st: st, guess: ins.guess === null && pre });
+            u.list.push({ due: mstIso(o.due) || mstIso(o.eta) || od || "9999", off: xo, id: o.id, p: pc, name: o.name || "", batch: o.batch || "", qty: oq, inq: iq, bq: bq, rb: rb, pq: pq, per: m.per, need: need, made: used, resv: resv, pre: !!pre, lk: lk, buy: m.buy || "턴키", via: m.via || "", at: od || "-", st: st, guess: ins.guess === null && pre });
           })();
+        });
+      });
+      // f837(담당자: 공용 자재는 먼저 입고를 잡는 발주에서 먼저 소진): 같은 재고(제조사 · 코드)를 쓰는 발주를 입고 목표(없으면 발주일) 빠른 순으로 채우고, 재고가 떨어지면 뒤 발주 몫은 0
+      Object.keys(out.by).forEach(function (k) {
+        var u = out.by[k], rem = tk[k].qty;
+        u.list.slice().sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : (a.at < b.at ? -1 : a.at > b.at ? 1 : 0); }).forEach(function (x) {
+          if (x.off) return;
+          var want = x.need, got = Math.max(0, Math.min(want, rem - 0)); rem -= got;
+          if (got < want) { x.short = miQty(want - got); x.st += " · 재고 모자람 " + mstFmt(want - got) + "(먼저 입고 잡은 발주가 씀)"; }
+          x.need = miQty(got); x.made = Math.min(x.made, x.need); x.resv = Math.max(0, x.need - x.made);
+          u.used += x.need;
         });
       });
       Object.keys(out.by).forEach(function (k) { out.by[k].list.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }); out.by[k].base = tk[k].base; out.by[k].qty = tk[k].qty; out.by[k].mk = tk[k].mk; out.by[k].code = tk[k].code; });
