@@ -24307,8 +24307,21 @@ function dateSlots_(steps, cfg, mode) {
     if (c[b.key]) return "✓ BOM 확인 — 변경 없음";      // 2026-11-10 담당자: 체크된 건은 모두 확정(변경 없음)으로 — 변경 여부(cy)가 없는 예전 체크 건도 같게(예전엔 '아직'이라 쓰고 단추는 '다시 확정')
     return "아직 — [BOM 보기]에서 확인해 주세요(이게 끝나야 품의 상신)";
   }
-  function bomConfSet(row, dec, types) {
+  // f830: 같은 품목코드 · 같은 차수 발주(채널만 다른 B2B · B2C 등)는 BOM 이 하나 — BOM 확인도 같이(하나 확인하면 나머지도 확인됨)
+  function bomConfSibs(row) {
+    var cd = String((row && row.code) || "").toUpperCase(), n = bvR(row && row.batch) || 0;
+    if (!cd || !n) return [];
+    return (DATA.rows || []).filter(function (r) { return r && r.id !== row.id && !r.cancelled && !isClosed(r) && String(r.code || "").toUpperCase() === cd && (bvR(r.batch) || 0) === n; });
+  }
+  function bomConfSet(row, dec, types, noSib) {
     var b = bomConfItem(); if (!b || !row) return;
+    if (!noSib) {
+      var sibs = bomConfSibs(row).filter(function (r) { var c = r.checks || {}; return !(c[b.key] && c["cy:" + b.key] === dec); });
+      if (sibs.length) {
+        sibs.forEach(function (r) { bomConfSet(r, dec, types, true); });
+        toast("같은 " + (row.batch || "") + " 발주 " + sibs.length + "건도 BOM 확인 같이 — " + sibs.map(function (r) { return [r.channel, r.team, r.po].filter(String)[0] || r.id; }).join(", "));
+      }
+    }
     row.checks = row.checks || {};
     row.checks["cy:" + b.key] = dec;
     if (dec === "Y" && types && types.length) row.checks["cs:" + b.key] = types.join(", "); else if (dec !== "Y") delete row.checks["cs:" + b.key];
@@ -24337,6 +24350,13 @@ function dateSlots_(steps, cfg, mode) {
   /** 발주 상세에서 연 BOM: 읽어 오면 바로 고치는 표로(BOM 확인 항목이 있고 · 종결 · 취소 · 입고 끝난 건이 아니면) */
   function bvConfAutoEdit(row) {
     if (!bomConfItem() || !row || row.cancelled || isClosed(row)) return;
+    var bS = bomConfItem(), sibD = !/^✓/.test(bomConfText(row)) && bomConfSibs(row).filter(function (r) { var c = r.checks || {}; return c[bS.key] && (c["cy:" + bS.key] === "Y" || c["cy:" + bS.key] === "N"); })[0];
+    if (sibD) {      // f830: 같은 차수 다른 발주(채널만 다름)에서 이미 BOM 확인 — 그대로 따른다
+      var cS = sibD.checks || {};
+      bomConfSet(row, cS["cy:" + bS.key], cS["cs:" + bS.key] ? String(cS["cs:" + bS.key]).split(", ") : [], true);
+      toast("같은 " + (row.batch || "") + " 발주(" + ([sibD.channel, sibD.team].filter(String)[0] || "다른 채널") + ")에서 이미 BOM 확인 — 이 발주도 같이 확인했습니다");
+      return;
+    }
     if (/^✓/.test(bomConfText(row))) return;      // 2026-11-10 담당자: 이미 확정(변경 없음 · 변경 있음 저장됨)한 건은 보기 표로 연다 — 고치려면 [변경 있음 — 고치기]
     var t0 = Date.now(), code = String(row.code || "").toUpperCase();
     (function wait() {
@@ -26334,7 +26354,7 @@ function dateSlots_(steps, cfg, mode) {
       // f485: 정정(모든 차수) 등 화면에 먼저 못 그린 저장 — 보낸 고침이 그대로 남아 '바쁨'으로 보여 저장 전 표에 머물렀다(다시 누르면 '그사이 바뀌었습니다'). 그사이 더 안 고쳤으면 이 저장으로 끝난 것
       if (modSig && BV.code === code && !BV.edit && !BV.fix && JSON.stringify([BV.mods, BV.adds, BV.ckPend || {}]) === modSig) { BV.mods = {}; BV.adds = []; BV.ckPend = {}; npSaved = true; }
       if (!BV.confForce && ordC) BV.confForce = ordC;        // 발주에서 연 BOM 을 [N차부터 바꾸기] 등으로 저장해도 BOM 확인 = 변경 있음
-      if (BV.confForce) { var cfr = rowById(BV.confForce); BV.confForce = null; if (cfr) { bomConfSet(cfr, "Y", bomConfTypes(send)); if (String(cfr.code || "").toUpperCase() === code) setTimeout(function () { bvConfPrice(cfr, ob, code, conf0); }, 400); } }      // 자재 발주(품목 BOM 에서 고침)는 발주 단가를 품목 원가로 바꾸지 않는다      // 발주 1단계 BOM 확인 — 변경 있음(고친 칸으로 종류)
+      if (BV.confForce) { var cfr = rowById(BV.confForce); BV.confForce = null; if (cfr) { var cfS = bomConfSibs(cfr); bomConfSet(cfr, "Y", bomConfTypes(send)); if (String(cfr.code || "").toUpperCase() === code) [cfr].concat(cfS).forEach(function (rr, ri) { setTimeout(function () { bvConfPrice(rr, ob, code, conf0); }, 400 + ri * 300); }); } }      // f830: 같은 차수 발주 단가도 ·      // 자재 발주(품목 BOM 에서 고침)는 발주 단가를 품목 원가로 바꾸지 않는다      // 발주 1단계 BOM 확인 — 변경 있음(고친 칸으로 종류)
       var msg = d.already ? code + " BOM은 앞에서 누른 저장으로 이미 들어가 있습니다 — 저장된 내용을 보여 드립니다(다시 쓰지 않음)." : ob + "차 BOM " + (d.saved || 0) + "건을 실행판 BOM 탭에 저장했습니다" + (d.made && d.made.length ? " · 새 코드 " + d.made.join(", ") : "") + bvExtraMsg(d);
       if (ckL.length && d.code === code) {              // 원가 체크만 바꾼 줄(내용은 그대로) — 같은 사유로
         BV.saving = code; busy(true);
