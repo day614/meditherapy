@@ -19164,8 +19164,8 @@ function dateSlots_(steps, cfg, mode) {
         var u = U.by[k];
         u.list.forEach(function (x) {
           if (x.off || x.id !== row.id || !(x.need > 0)) return;
-          var c = x.via || u.code, t = o[c] = o[c] || { q: 0, r: 0, w: [] };
-          t.q += x.need; t.r += x.resv || 0; t.w.push((u.mk || "") + " " + u.code + " " + mstFmt(x.need) + "개" + (x.made ? " (생산에 씀 " + mstFmt(x.made) + " · 남은 예약 " + mstFmt(x.resv) + ")" : "") + (x.lk ? " · 건 발주" : " · 저절로 잡힘"));
+          var c = x.via || u.code, t = o[c] = o[c] || { q: 0, r: 0, w: [], mk: [] };
+          t.q += x.need; t.r += x.resv || 0; if (u.mk && t.mk.indexOf(u.mk) < 0) t.mk.push(u.mk); t.w.push((u.mk || "") + " " + u.code + " " + mstFmt(x.need) + "개" + (x.made ? " (생산에 씀 " + mstFmt(x.made) + " · 남은 예약 " + mstFmt(x.resv) + ")" : "") + (x.lk ? " · 건 발주" : " · 저절로 잡힘"));
         });
       });
       return o;
@@ -19200,7 +19200,7 @@ function dateSlots_(steps, cfg, mode) {
       if (g.have + have > g.need) { var cut = g.have + have - g.need; have = Math.max(0, have - cut); }
       g.have += have; amt = have * pr.v;
       if (have > 0 && !pr.v) out.noP++;
-      out.lines.push({ alt: !!alt, m: m, needL: needL, have: have, src: fromSk >= fromIn && fromSk > 0 ? "재고" : fromIn > 0 ? "입고" : "", pr: pr, amt: amt, amtC: amt * rt, des: des });
+      out.lines.push({ hold: sk && sk.mk ? sk.mk.join(", ") : "", alt: !!alt, m: m, needL: needL, have: have, src: fromSk >= fromIn && fromSk > 0 ? "재고" : fromIn > 0 ? "입고" : "", pr: pr, amt: amt, amtC: amt * rt, des: des });
       if (des) { out.des += amt; out.desC += amt * rt; } else { out.oth += amt; out.othC += amt * rt; }
     });
     var rawQ = Number(D.rawQ) || left, raw = Number(D.raw) || 0;
@@ -19222,20 +19222,21 @@ function dateSlots_(steps, cfg, mode) {
     if (!open || !C) return head;
     var ro = DATA.canEdit === false;
     var tr = C.lines.map(function (x) {
-      return "<tr" + (x.have > 0 ? "" : ' class="mizero"') + '><td class="mc"><b>' + esc(x.m.code) + '</b></td><td class="mn">' + esc(x.m.name || "-") + "</td><td>" + esc(x.m.type || "-") + (x.des ? ' <small class="mibuy">디자인</small>' : "") + "</td>" +
+      return "<tr" + (x.have > 0 ? "" : ' class="mizero"') + '><td class="mc"><b>' + esc(x.m.code) + '</b></td><td style="white-space:normal;word-break:keep-all">' + esc(x.m.name || "-") + "</td>" +
+        '<td style="white-space:normal">' + esc(x.m.vendor || "-") + (x.hold && x.hold.replace(/\s|\(주\)|㈜/g, "") !== String(x.m.vendor || "").replace(/\s|\(주\)|㈜/g, "") ? '<br><small class="count-note">재고: ' + esc(x.hold) + "</small>" : "") + "</td><td>" + esc(x.m.type || "-") + (x.des ? ' <small class="mibuy">디자인</small>' : "") + "</td>" +
         '<td><span class="mibuy' + (x.m.buy === "사급" ? " sg" : "") + '">' + esc(x.m.buy) + "</span></td>" +
         '<td class="q"' + (x.alt ? ' title="같은 구분 대체 자재 — 위 줄과 합쳐서 잔량 필요까지만 셈"' : "") + ">" + (x.alt ? '<small class="count-note">(위와 합침)</small>' : miFmt(x.needL)) + '</td><td class="q" title="' + esc(x.src ? "보유 근거: " + x.src : "입고 · 재고 없음") + '">' + miFmt(x.have) + "</td>" +
         '<td class="q" title="' + esc(x.pr.src) + '">' + (x.pr.v ? cxW(x.pr.v) : "-") + '</td><td class="q">' + cxW(x.amt) + '</td><td class="q"><b>' + cxW(x.amtC) + "</b></td></tr>";
     }).join("");
-    var sumRow = function (lab, a, b) { return "<tr><td colspan=\"7\" style=\"text-align:right\">" + lab + '</td><td class="q">' + cxW(a) + '</td><td class="q"><b>' + cxW(b) + "</b></td></tr>"; };
+    var sumRow = function (lab, a, b) { return "<tr><td colspan=\"8\" style=\"text-align:right\">" + lab + '</td><td class="q">' + cxW(a) + '</td><td class="q"><b>' + cxW(b) + "</b></td></tr>"; };
     return head + '<div class="mibody">' +
       '<p class="mihint">잔량 몫만 셉니다 — 부자재 = 잔량에 필요한 자재 중 이미 입고(BOM 자재 입고) · 부자재 재고로 가진 수량 × 단가(재고 단가 → BOM 단가). 턴키 · 사급 모두. 취소 검토 수량은 잔량 대비 비율로 원료비 · 부자재를 나눕니다.</p>' +
       '<div class="lnrow"><label>취소 검토 수량 <input id="cxQ" inputmode="numeric" style="width:110px" value="' + esc(commaNum(C.cq)) + '"' + (ro ? " disabled" : "") + "> / 잔량 " + commaNum(C.left) + "개 (" + Math.round(C.rt * 1000) / 10 + "%)</label>" +
         '<label>원료비(제조사 · 잔량 ' + commaNum(C.rawQ) + '개 기준 총액) <input id="cxRaw" inputmode="numeric" style="width:130px" placeholder="미입력" value="' + esc(C.raw ? cxW(C.raw) : "") + '"' + (ro ? " disabled" : "") + "> 원</label>" +
         (ro ? "" : '<button type="button" class="btn btn-sm btn-solid" data-cxsave>저장</button>') +
         (D.at ? ' <small class="count-note">' + esc(String(D.by || "").split("@")[0] + " " + D.at) + "</small>" : "") + '<span class="lnmsg" id="cxmsg"></span></div>' +
-      '<div class="lntabwrap"><table class="lntab mitab"><colgroup><col style="width:112px"><col><col style="width:96px"><col style="width:56px"><col style="width:86px"><col style="width:86px"><col style="width:70px"><col style="width:100px"><col style="width:100px"></colgroup>' +
-      "<thead><tr><th>자재코드</th><th>품목명</th><th>구분</th><th>매입</th><th>잔량 필요</th><th>보유</th><th>단가</th><th>금액(잔량)</th><th>금액(검토 " + commaNum(C.cq) + ")</th></tr></thead><tbody>" + tr +
+      '<div class="lntabwrap"><table class="lntab mitab"><colgroup><col style="width:104px"><col style="min-width:220px"><col style="width:110px"><col style="width:90px"><col style="width:56px"><col style="width:86px"><col style="width:86px"><col style="width:64px"><col style="width:100px"><col style="width:100px"></colgroup>' +
+      "<thead><tr><th>자재코드</th><th>품목명</th><th>업체(BOM)</th><th>구분</th><th>매입</th><th>잔량 필요</th><th>보유</th><th>단가</th><th>금액(잔량)</th><th>금액(검토 " + commaNum(C.cq) + ")</th></tr></thead><tbody>" + tr +
       sumRow("원료비" + (C.raw ? "" : " (미입력)"), C.rawL, C.rawC) + sumRow("디자인 연결 자재(단상자 · 라벨 등)", C.des, C.desC) + sumRow("기타 부자재", C.oth, C.othC) +
       sumRow("<b>취소 비용 합계</b>", C.tot, C.totC) + "</tbody></table></div>" +
       (C.noP ? '<p class="mierr">단가를 못 찾은 자재 ' + C.noP + "종 — 금액 0 으로 셈(BOM 단가를 넣으면 잡힙니다)</p>" : "") + "</div>";
