@@ -183,11 +183,13 @@ function gwpInSync_(apply, deadline) {
   try { renamed = gwpNameSync_(PJ, byG, apply && nmOn); } catch (eNm) { renamed = ['오류 ' + eNm.message]; }
   if (apply && !nmOn && !PV.getProperty('rb.gwpNamePrev')) { PV.setProperty('rb.gwpNamePrev', '1'); try { var shN = ss_().getSheetByName('_실행판_GWP점검') || ss_().insertSheet('_실행판_GWP점검'); shN.getRange(shN.getLastRow() + 1, 1, 1, 3).setValues([['NAME', new Date().toISOString(), JSON.stringify({ 바꿀것: renamed, 예: PJ.slice(0, 3).map(function (p) { return { code: p.code, keys: Object.keys(p).join(','), name: gwpPick_(p, GWP_F.name) }; }) }).slice(0, 45000)]]); } catch (eP) { /* 넘어간다 */ } }
   var REQM = null, reqN = 0;
+  // f832: 판이 바뀐 첫 바퀴(force)는 50초씩 나눠 도는데 매번 처음부터 다시 읽어 끝나지 않았다 — 이번 바퀴에 읽은 프로젝트를 적어 두고 건너뛴다
+  var FD = {}; if (force) { try { FD = JSON.parse(PV.getProperty('rb.gwpInDone') || '{}') || {}; } catch (eFd) { FD = {}; } }
   var SID = {}; try { var R = gwpsRows_(L); Object.keys(R).forEach(function (pk) { R[pk].forEach(function (x) { SID[x.sid] = x; }); }); } catch (eR) { /* 넘어간다 */ }
   PJ.forEach(function (p) {
     var pk = byG[p.id]; if (!pk) return;
     var old = at[p.id], upd = str_(p.updated_at);
-    if (old && old.upd === upd && !force) return;          // GWP 에서 안 바뀐 프로젝트는 상세를 안 부른다(f556: 판이 바뀐 첫 바퀴는 전부 — 단계 진행 메모 다시 받기)
+    if (old && old.upd === upd && (!force || FD[p.id])) return;          // GWP 에서 안 바뀐 프로젝트는 상세를 안 부른다(f556: 판이 바뀐 첫 바퀴는 전부 — 단계 진행 메모 다시 받기)
     if (apply && deadline && Date.now() > deadline) { left++; return; }
     var d = {}; try { var r = rbUf_(gwpqOrigin_() + '/api/v1/projects/' + encodeURIComponent(p.id), { method: 'get', headers: gwprHeaders_(), muteHttpExceptions: true }); if (r.getResponseCode() !== 200) { if (typeof gwpDownSeen_ === 'function') gwpDownSeen_(r); return; } var dj = JSON.parse(r.getContentText() || '{}'); if (!dj || !dj.data) return; d = dj.data; } catch (eD) { return; }      // 2026-11-23: 오류 응답(4xx · 5xx)을 빈 프로젝트로 보고 연동 칸 · 검토 기록을 지우던 것 — 이번 바퀴는 건너뛴다
     if (apply && typeof mcGwpAttPub_ === 'function') { try { gwpCompPut_(p.id, d); mcGwpAttPub_(L, p.id, d); } catch (eMc) { /* 넘어간다 */ } }      // f614(mc): 바뀐 프로젝트 — 구성품 ID 기억 · 화면 첨부 사본을 같은 상세로
@@ -214,7 +216,9 @@ function gwpInSync_(apply, deadline) {
     var line = [p.id, str_(p.code), pk, GWP_STAGE_KO[str_(p.stage)] || str_(p.stage_label) || str_(p.stage), upd, now, JSON.stringify(d.design || null).slice(0, 45000), JSON.stringify(d.packaging || []).slice(0, 45000), JSON.stringify(rev), JSON.stringify(rej).slice(0, 45000)];
     if (old) sh.getRange(old.row, 1, 1, line.length).setValues([line]); else sh.appendRow(line);
     rows++;
+    if (force && apply) FD[p.id] = 1;
   });
+  if (force && apply) { try { if (left) PV.setProperty('rb.gwpInDone', JSON.stringify(FD)); else PV.deleteProperty('rb.gwpInDone'); } catch (eFs) { /* 넘어간다 */ } }
   if (apply) { try { CacheService.getScriptCache().remove('gwp:in2'); } catch (eC) { /* 넘어간다 */ } if (force && !left) PV.setProperty('rb.gwpInV', 'f831'); }
   return apply ? { 받은프로젝트: rows, 요청정보맞춤: reqN, 남음: left, 진행기록에_남김: notes.length, 이름바꿈: renamed } : { 받을것: notes, 이름바꿀것: renamed, 안내: '단계 · 디자인 · 포장 사양은 GWP 에서 바뀐 프로젝트만 받아 둡니다' };
 }
