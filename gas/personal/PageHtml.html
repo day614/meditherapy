@@ -18148,14 +18148,18 @@ function dateSlots_(steps, cfg, mode) {
     var mats = miMats(row); if (mats === null) return null;
     var D = cxDoc(row), left = cxLeft(row), iq = Number(row.inQty) || 0;
     var cq = D.q != null && D.q !== "" ? Math.max(0, Math.min(left, Number(D.q) || 0)) : left, rt = left > 0 ? cq / left : 0;
-    var SK = miStk(row) || {}, out = { left: left, cq: cq, rt: rt, lines: [], des: 0, oth: 0, desC: 0, othC: 0, noP: 0 };
+    var SK = miStk(row) || {}, grp = {}, out = { left: left, cq: cq, rt: rt, lines: [], des: 0, oth: 0, desC: 0, othC: 0, noP: 0 };
     mats.forEach(function (m) {
       var s = miSumOf(row, m), sk = SK[m.code], needL = miQty(m.per * left);
       var fromIn = Math.max(0, s.inQ - miQty(m.per * iq)), fromSk = sk ? sk.r : 0;      // 입고 기록 중 이미 만든 제품 몫을 뺀 것 · 재고 몫 중 아직 안 만든(예약) 몫
       var have = Math.min(needL, Math.max(fromIn, fromSk));
       var pr = cxPrice(m.code), amt = have * pr.v, des = CX_DESIGN.test(String(m.type || "") + " " + String(m.name || ""));
+      var ty = String(m.type || "").trim() || m.code, g = grp[ty] = grp[ty] || { need: 0, have: 0 };      // f841: 같은 구분(업체만 다른 대체 자재 — 혁진 · 신원 라벨, 두코 · 아이피에스 펌프)은 합쳐서 잔량 필요까지만
+      g.need = Math.max(g.need, needL); var alt = g.have > 0 || g.n; g.n = (g.n || 0) + 1;
+      if (g.have + have > g.need) { var cut = g.have + have - g.need; have = Math.max(0, have - cut); }
+      g.have += have; amt = have * pr.v;
       if (have > 0 && !pr.v) out.noP++;
-      out.lines.push({ m: m, needL: needL, have: have, src: fromSk >= fromIn && fromSk > 0 ? "재고" : fromIn > 0 ? "입고" : "", pr: pr, amt: amt, amtC: amt * rt, des: des });
+      out.lines.push({ alt: !!alt, m: m, needL: needL, have: have, src: fromSk >= fromIn && fromSk > 0 ? "재고" : fromIn > 0 ? "입고" : "", pr: pr, amt: amt, amtC: amt * rt, des: des });
       if (des) { out.des += amt; out.desC += amt * rt; } else { out.oth += amt; out.othC += amt * rt; }
     });
     var rawQ = Number(D.rawQ) || left, raw = Number(D.raw) || 0;
@@ -18179,7 +18183,7 @@ function dateSlots_(steps, cfg, mode) {
     var tr = C.lines.map(function (x) {
       return "<tr" + (x.have > 0 ? "" : ' class="mizero"') + '><td class="mc"><b>' + esc(x.m.code) + '</b></td><td class="mn">' + esc(x.m.name || "-") + "</td><td>" + esc(x.m.type || "-") + (x.des ? ' <small class="mibuy">디자인</small>' : "") + "</td>" +
         '<td><span class="mibuy' + (x.m.buy === "사급" ? " sg" : "") + '">' + esc(x.m.buy) + "</span></td>" +
-        '<td class="q">' + miFmt(x.needL) + '</td><td class="q" title="' + esc(x.src ? "보유 근거: " + x.src : "입고 · 재고 없음") + '">' + miFmt(x.have) + "</td>" +
+        '<td class="q"' + (x.alt ? ' title="같은 구분 대체 자재 — 위 줄과 합쳐서 잔량 필요까지만 셈"' : "") + ">" + (x.alt ? '<small class="count-note">(위와 합침)</small>' : miFmt(x.needL)) + '</td><td class="q" title="' + esc(x.src ? "보유 근거: " + x.src : "입고 · 재고 없음") + '">' + miFmt(x.have) + "</td>" +
         '<td class="q" title="' + esc(x.pr.src) + '">' + (x.pr.v ? cxW(x.pr.v) : "-") + '</td><td class="q">' + cxW(x.amt) + '</td><td class="q"><b>' + cxW(x.amtC) + "</b></td></tr>";
     }).join("");
     var sumRow = function (lab, a, b) { return "<tr><td colspan=\"7\" style=\"text-align:right\">" + lab + '</td><td class="q">' + cxW(a) + '</td><td class="q"><b>' + cxW(b) + "</b></td></tr>"; };
