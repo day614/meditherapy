@@ -63,7 +63,7 @@ var GWP_PART_F = {
 };
 /** 실행판 칸에 넣지 않는 GWP 구성품 칸(아이디 · 순서 · 시각 등) */
 var GWP_COMP_KO = { container: '용기', bottle: '용기', tube: '튜브', jar: '단지', pump: '펌프', cap: '캡 · 마개', closure: '캡 · 마개', dropper: '스포이드', box: '단상자', carton: '단상자', outbox: '아웃박스', label: '라벨', sticker: '스티커', pouch: '파우치', opp: 'OPP', shopping_bag: '쇼핑백', bag: '파우치', device: '디바이스', other: '기타', etc: '기타' };
-var GWP_PART_SKIP = /^(id|uuid|gwpid|projectid|project_id|sort|sortorder|sort_order|order|position|index|seq|createdat|created_at|updatedat|updated_at|deletedat|deleted_at|createdby|created_by|updatedby|updated_by|deletedby|deleted_by)$/i;
+var GWP_PART_SKIP = /^(id|uuid|gwpid|projectid|project_id|sort|sortorder|sort_order|order|position|index|seq|createdat|created_at|updatedat|updated_at|deletedat|deleted_at|createdby|created_by|updatedby|updated_by|deletedby|deleted_by|componentid|component_id)$/i;      // f834: componentId 도 사양 메모에 안 넣는다
 
 /*
  * GWP API 주소(2026-11-02 Ralf 님 — 실제 배포됨): 기본 주소 + 경로. 도메인을 gwp.meditherapy.co.kr 로 옮기면 스크립트 속성 GWP_BASE 만
@@ -150,6 +150,7 @@ function gwpNorm_(o) {
       for (var i = 0; i < GWP_PART_F[f].length; i++) { var k = idx[gwpKey_(GWP_PART_F[f][i])]; if (k != null && !used[k] && p[k] != null && p[k] !== '' && !(typeof p[k] === 'object' && !Array.isArray(p[k]) && !p[k].name && !p[k].label)) { var v = gwpTxt_(p[k]); if (v) { x[f] = v; used[k] = 1; break; } } }
     });
     // f524: 실행판 칸으로 묶기 — 규격 = 용량 · 형태 · 입구 규격 / 색상·인쇄 = 색상·투명도 · 후가공 / 사양 메모 = 요청 사양·메모 · 수량 · 모르는 칸
+    if (x.cat && GWP_COMP_KO[String(x.cat).toLowerCase()]) x.cat = GWP_COMP_KO[String(x.cat).toLowerCase()];      // f834: 목록 API 분류(container · cap)도 한글로
     var o = { make: x.make || x.cat || '' };
     if (x.cat && x.make && x.make.indexOf(x.cat) < 0) o.make = x.make;      // 이름이 있으면 이름(분류는 사양 메모에)
     o.size = [x.cap, x.shape ? '형태 ' + x.shape : '', x.neck ? '입구 ' + x.neck : ''].filter(Boolean).join(' · ');
