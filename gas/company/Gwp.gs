@@ -153,6 +153,8 @@ function gwpNorm_(o) {
     if (x.cat && GWP_COMP_KO[String(x.cat).toLowerCase()]) x.cat = GWP_COMP_KO[String(x.cat).toLowerCase()];      // f834: 목록 API 분류(container · cap)도 한글로
     var o = { make: x.make || x.cat || '' };
     if (x.cat && x.make && x.make.indexOf(x.cat) < 0) o.make = x.make;      // 이름이 있으면 이름(분류는 사양 메모에)
+    var capN = /^(.*?)\s*[(（]([^)）]{12,})[)）]\s*$/.exec(x.cap || '');      // f852: '150mL/200mL (용량 변경 가능성이 있어 …)' — 괄호 설명은 요청 사양·메모로
+    if (capN) { x.cap = capN[1]; x.spec = [capN[2], x.spec].filter(Boolean).join('\n'); }
     o.size = [x.cap, x.shape ? '형태 ' + x.shape : '', x.neck ? '입구 ' + x.neck : ''].filter(Boolean).join(' · ');
     if (x.material) o.material = x.material;
     o.color = [x.color, x.finish ? '후가공 ' + x.finish : ''].filter(Boolean).join(' · ');
@@ -315,6 +317,58 @@ function gwpPartSets_(g, parts, put) {
   });
   return makes;
 }
+/** f852(담당자: 요청 사항에 안이 두 가지면 각 안의 요청 사항으로 들어가야지): GWP 요청 사양 '1. … 2. …' 를 항목으로 나눠
+ *  구성품(안) 이름과 맞는 항목은 그 안의 요청 사양·메모로 · 어느 안과도 안 맞는 항목만 공통(요청 사양 맨 위)에 남긴다.
+ *  돌려줌 { by: [안마다 항목 글], common: 남은 글, hit: 나눈 항목 수 } */
+function gwpSplitSpec_(spec, parts) {
+  var txt = str_(spec), out = { by: parts.map(function () { return ''; }), common: txt, hit: 0 };
+  if (!txt || parts.length < 2) return out;
+  var items = [], cur = null;
+  txt.split(/\r?\n/).forEach(function (ln) {
+    var m = /^\s*(?:\d+|[①-⑩]|[가-하])\s*[.)．]\s*(.*)$/.exec(ln);
+    if (m) { cur = { t: m[1].trim() }; items.push(cur); }
+    else if (cur && str_(ln)) cur.t += '\n' + ln.trim();
+    else if (str_(ln)) { cur = null; items.push({ t: ln.trim(), loose: 1 }); }
+  });
+  if (items.filter(function (x) { return !x.loose; }).length < 1) return out;
+  var tk = parts.map(function (p) { return str_(p.make).replace(/\(.*?\)/g, ' ').split(/[\s·,/]+/).filter(String); });
+  var cnt = {}; tk.forEach(function (L) { L.forEach(function (w) { cnt[w] = (cnt[w] || 0) + 1; }); });
+  var key = tk.map(function (L) { var o = L.filter(function (w) { return cnt[w] < parts.length; }); return { ws: o.filter(function (w) { return w.length > 1; }), whole: o.join('') }; });
+  var com = [];
+  items.forEach(function (x) {
+    var flat = x.t.replace(/\s+/g, ''), sc = key.map(function (k) { var n = 0; if (k.whole && flat.indexOf(k.whole) > -1) n += 2; k.ws.forEach(function (w) { if (x.t.indexOf(w) > -1) n++; }); return n; });
+    var best = Math.max.apply(null, sc), who = sc.filter(function (v) { return v === best; }).length;
+    if (best > 0 && who === 1) { var i = sc.indexOf(best); out.by[i] = [out.by[i], x.t].filter(String).join('\n'); out.hit++; }
+    else com.push(x.t);
+  });
+  if (!out.hit) return out;
+  out.common = com.join('\n');
+  return out;
+}
+/** f852: 이미 가져온 GWP 프로젝트 — 첫 안 요청 사양에 통째로 붙었던 공통 요청 사양을 안마다 나눠 다시 넣는다(사람이 고친 칸은 그대로) */
+function gwpResplit_(apply) {
+  var R = readProgress_('sample').map, res = [];
+  Object.keys(R).forEach(function (id) {
+    if (!/^p:/.test(id)) return;
+    var req; try { req = JSON.parse(((R[id] && R[id].notes) || {})['i:req'] || '{}') || {}; } catch (e) { return; }
+    var gs = str_(req.gspec), mk = String(req._makes || '').split(',').map(function (x) { return x.trim(); }).filter(String);
+    if (!gs || mk.length < 2) return;
+    var sp = mk.map(function (m) { return { make: m }; }), S = gwpSplitSpec_(gs, sp);
+    if (!S.hit) return;
+    var first = str_(req['spec@' + mk[0]]), sets = [];
+    var rest0 = first.indexOf(gs) === 0 ? first.slice(gs.length).replace(/^\s+/, '') : first;
+    mk.forEach(function (m, i) {
+      var curS = i === 0 ? rest0 : str_(req['spec@' + m]);
+      if (S.by[i] && curS.indexOf(S.by[i]) < 0) sets.push({ sub: 'spec@' + m, val: [S.by[i], curS].filter(String).join('\n') });
+      else if (i === 0 && rest0 !== first) sets.push({ sub: 'spec@' + m, val: rest0 });
+    });
+    if (S.common !== gs) sets.push({ sub: 'gspec', val: S.common });
+    if (!sets.length) return;
+    res.push({ id: id, name: (R[id] && R[id].name) || '', sets: sets });
+    if (apply) apiSampleProjInfo(id.slice(2), { id: id, name: (R[id] && R[id].name) || '' }, 'req', sets);
+  });
+  return { apply: !!apply, n: res.length, list: res };
+}
 /** f528: 첨부 이름 줄 — GWP API 가 파일 주소를 주지 않아(link_url 비어 있음) 이름만 · GWP 화면에서 본다 */
 function gwpAttNote_(att, web, gid) {
   var L = (att || []).map(function (a) { return str_(a.file_name || a.name) + (a.link_url ? ' ' + a.link_url : ''); }).filter(String);
@@ -330,7 +384,7 @@ function gwpRefill_(gid, pk, name) {
   if (cur.length > 1 || (cur.length === 1 && cur[0] !== '기본')) return 0;
   var sets = [], put = function (k, v) { if (str_(v) && !str_(req[k])) sets.push({ sub: k, val: str_(v) }); };
   var parts = dt.parts.slice();
-  if (parts.length && g.spec) parts[0] = Object.assign({}, parts[0], { spec: [g.spec, parts[0].spec].filter(String).join('\n') });
+  if (parts.length && g.spec) { var S1 = gwpSplitSpec_(g.spec, parts); if (S1.hit) parts = parts.map(function (p, i) { return S1.by[i] ? Object.assign({}, p, { spec: [S1.by[i], p.spec].filter(String).join('\n') }) : p; }); else if (parts.length === 1) parts[0] = Object.assign({}, parts[0], { spec: [g.spec, parts[0].spec].filter(String).join('\n') }); }      // f852
   var makes = parts.length ? gwpPartSets_(g, parts, put) : [];
   if (makes.length) {
     sets.push({ sub: '_makes', val: makes.join(',') });
@@ -421,7 +475,11 @@ function apiGwpImport(items, since) {
       var dt = dt0;
       var gp = g.parts.length ? g.parts : (dt && dt.parts.length ? dt.parts : []);
       var parts = gp.length ? gp.slice() : [{ make: '기본', spec: g.spec, tprice: g.tprice }];
-      if (gp.length && g.spec) parts[0] = Object.assign({}, parts[0], { spec: [g.spec, parts[0].spec].filter(String).join('\n') });      // 공통 요청 사양은 첫 구성에 같이
+      if (gp.length && g.spec) {      // f852: 요청 사양 '1. … 2. …' 중 안 이름과 맞는 항목은 그 안에 · 나머지만 공통(요청 사양) — 예전엔 통째로 첫 구성에
+        var S0 = gwpSplitSpec_(g.spec, parts);
+        if (S0.hit) { parts = parts.map(function (p, i) { return S0.by[i] ? Object.assign({}, p, { spec: [S0.by[i], p.spec].filter(String).join('\n') }) : p; }); sets = sets.filter(function (x) { return x.sub !== 'gspec'; }); put('gspec', S0.common); }
+        else if (gp.length === 1) parts[0] = Object.assign({}, parts[0], { spec: [g.spec, parts[0].spec].filter(String).join('\n') });
+      }
       var makes = gp.length ? gwpPartSets_(g, parts, put) : (function () { put('spec@기본', g.spec); put('tprice@기본', g.tprice); return ['기본']; })();
       // f535: 첨부 이름 줄은 넣지 않는다(GWP 링크는 프로젝트 [GWP] 단추에 이미 있다)
       put('_makes', makes.join(','));

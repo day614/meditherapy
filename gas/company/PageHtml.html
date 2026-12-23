@@ -9982,12 +9982,18 @@ function dateSlots_(steps, cfg, mode) {
     if (R[k] != null && R[k] !== "") return R[k];
     return mk === spMakes(row)[0] ? (R[f] || "") : "";
   }
+  /** f852: 구성 단추에 보이는 구성(안만 묶는 빈 구성 · 빈 '기본' 은 뺌) — 요청 정보 칸도 같은 것을 고른다(예전엔 칸은 숨은 '용기' 를 읽어 빈칸) */
+  function spMkShown(row, kind) {
+    var PAR = spMkParent(row), kids = {}; Object.keys(PAR).forEach(function (o) { kids[PAR[o]] = 1; });
+    var R0 = sInfo(row, "req"), hasF = function (m) { return MK_F.some(function (F) { return String(R0[F[0] + "@" + m] || "").trim(); }); };
+    var ML = spMakes(row), ML2 = ML.filter(function (m) { return (kind === "qt" && qtVendors(row, m).length) || !((kids[m] || (m === "기본" && ML.length > 1)) && !hasF(m)); });
+    return ML2.length ? ML2 : ML;
+  }
   function spMkBar(row, kind) {
     var cur = spMk(row), ro = DATA && DATA.canEdit === false, off = spMakesOff(row), PAR = spMkParent(row);      // f577: 안이면 '구성 › 안'
     // f579: 안만 묶는 구성(자기 칸이 빈 '기타' · '세트상자' 등) · 빈 '기본' 은 단추에서 뺀다 — 안 단추가 '구성 › 안' 으로 보인다
     var hasF = function (m) { return MK_F.some(function (F) { var R0 = sInfo(row, "req"); return String(R0[F[0] + "@" + m] || "").trim(); }); }, kids = {}; Object.keys(PAR).forEach(function (o) { kids[PAR[o]] = 1; });
-    var ML = spMakes(row), ML2 = ML.filter(function (m) { return (kind === "qt" && qtVendors(row, m).length) || !((kids[m] || (m === "기본" && ML.length > 1)) && !hasF(m)); });
-    if (!ML2.length) ML2 = ML;
+    var ML2 = spMkShown(row, kind);
     if (ML2.indexOf(cur) < 0) cur = ML2[0];
     return '<div class="mkbar"><span class="mkl">구성</span>' + ML2.map(function (m) {
       var n = kind === "qt" ? qtVendors(row, m).length : MK_F.filter(function (F) { return spMkVal(row, m, F[0]); }).length, o = off.indexOf(m) > -1;
@@ -10075,7 +10081,7 @@ function dateSlots_(steps, cfg, mode) {
       if (G[0] === "일정 (예정)") h += spBackHtml(Object.assign({}, R, spDraft(row).req));      // 출시일 역산은 일정 칸 바로 위에(보고 날짜를 정하게)
       h += '<div class="spgrp">' + esc(G[0]) + '</div><div class="spform">' + G[1].map(function (F) { return spFieldHtml(F, F[0], spReqVal(row, F[0]), ro); }).join("") + "</div>";
       if (gi === 1) {          // 수량 · 예산 다음에 구성별 사양
-        var mk = spMk(row);
+        var mk = spMk(row), MS = spMkShown(row, "req"); if (MS.indexOf(mk) < 0) mk = MS[0];      // f852
         h += '<div class="spgrp">구성별 디자인 · 포장 사양 · 목표 단가 <span class="nghelp" style="font-weight:400">용기 · 단상자처럼 구성마다 요청 사양이 다르면 구성을 골라 따로 적습니다</span></div>' + spMkBar(row, "req") +
           '<div class="spform mkform">' + MK_F.map(function (F) { return spFieldHtml(F, F[0] + "@" + mk, spMkVal(row, mk, F[0]), ro); }).join("") + "</div>";
       }
@@ -10584,11 +10590,13 @@ function dateSlots_(steps, cfg, mode) {
     //  · 샘플 줄 [구성 X · 샘플안 Y] 에서 Y 가 요청 정보 구성품이면 Y 는 X 의 안 · 샘플 구성이 하나뿐이면 남은 요청 정보 구성품도 그 구성의 안 · 내용 없는 '기본' 은 감춤
     var OPTOF = spMkParent(row);      // f577
     RQM.forEach(function (m) { if (OPTOF[m] && MON.indexOf(OPTOF[m]) < 0) MON.push(OPTOF[m]); });
-    var mkSpec = function (mk) { var sp = ["size", "material", "color", "pack"].map(function (f) { return spMkVal(row, mk, f); }).filter(Boolean), ds = spMkVal(row, mk, "designSt"); return { sp: sp, ds: ds }; };
+    var MKL = { size: "규격", material: "재질", color: "색상", pack: "포장" };      // f852: 값만 이어 붙이면 '무관 · 무관' 처럼 뭔지 모름 — 칸 이름을 붙이고 안의 요청 사양을 아래에
+    var mkSpec = function (mk) { var sp = ["size", "material", "color", "pack"].map(function (f) { var v = spMkVal(row, mk, f); return v ? MKL[f] + " " + v : ""; }).filter(Boolean), ds = spMkVal(row, mk, "designSt"); return { sp: sp, ds: ds, memo: String(spMkVal(row, mk, "spec") || "").trim() }; };
+    var memoH = function (t) { return t ? '<div class="nsub" style="white-space:pre-line;margin:2px 0 0 18px">' + esc(t.length > 160 ? t.slice(0, 160) + "…" : t) + "</div>" : ""; };
     var mkBody = MON.filter(function (mk) { if (OPTOF[mk]) return false; if (mk === "기본" && MON.length > 1 && !mkSpec(mk).sp.length) return false; return true; }).map(function (mk) {
       var x = mkSpec(mk), sp = x.sp, ds = x.ds, opts = RQM.filter(function (m) { return OPTOF[m] === mk; });
       if (opts.length) return '<div class="shmk"><span class="shchip">' + esc(mk) + "</span>" + (sp.length ? esc(sp.join(" · ")) : "") + (ds ? ' <em class="nsub">디자인 ' + esc(ds) + "</em>" : "") +
-        opts.map(function (o, oi) { var y = mkSpec(o); return '<div class="shmkopt"><span class="nsub">안 ' + (oi + 1) + "</span> <b>" + esc(o) + "</b> " + (y.sp.length ? esc(y.sp.join(" · ")) : '<span class="nsub">사양 미입력</span>') + "</div>"; }).join("") + "</div>";
+        opts.map(function (o, oi) { var y = mkSpec(o); return '<div class="shmkopt"><span class="nsub">안 ' + (oi + 1) + "</span> <b>" + esc(o) + "</b> " + (y.sp.length ? esc(y.sp.join(" · ")) : '<span class="nsub">사양 미입력</span>') + memoH(y.memo) + "</div>"; }).join("") + "</div>";
       var sp = ["size", "material", "color", "pack"].map(function (f) { return spMkVal(row, mk, f); }).filter(Boolean), ds = spMkVal(row, mk, "designSt");
       var orphan = false && RQM.length;      // f574: 합치기 안 씀(요청 정보 구성품은 샘플안)
       return '<div class="shmk"><span class="shchip">' + esc(mk) + "</span>" + (sp.length ? esc(sp.join(" · ")) : '<span class="nsub">' + (orphan ? "요청 정보에 없는 구성(샘플 · 견적에서 생김)" : "사양 미입력") + "</span>") + (ds ? ' <em class="nsub">디자인 ' + esc(ds) + "</em>" : "") +
