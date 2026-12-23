@@ -3294,7 +3294,7 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
       <label>소진완료목표일 *<input name="useBy" type="date"></label>
       <label>발주요청팀 *<select name="team"></select></label>
       <label>요청팀 담당자 *<input name="reqOwner"></label>
-      <label class="full">발주요청 링크 또는 PO 번호 *<input name="link" autocomplete="off" placeholder="https:// 링크(품의서에 '발주요청' 링크) 또는 PO 번호(품의서에 번호 그대로)"></label>
+      <label class="full">발주요청 링크 · PO 번호(하나 이상) *<input name="link" autocomplete="off" placeholder="https:// 링크 · PO 번호 — 하나만 또는 둘 다(띄어쓰기로 구분)"></label>
       <label class="full">결재문서번호 <small>(품의 상신 뒤 이력용 — 같은 품의번호 건에도 같이 넣을 수 있음)</small><input name="approvalNo" placeholder="예: 주식회사 메디테라피-2026-1669"></label>
       <label>선금 지급예정<input name="preAt" type="date"></label>
       <label><span id="bas-prelbl">선금</span><input name="pre" inputmode="decimal"></label>
@@ -13925,8 +13925,9 @@ function dateSlots_(steps, cfg, mode) {
       set("B" + (r1 + 1), r.batch || ""); set("D" + (r1 + 1), r.memo || "");
       var pv = x.pre > 0 ? "선금" + Math.round(x.pre * 100 / (x.supply || 1)) + "% " + fm(x.pre * (1 + x.vat)) + "(" + md(x.preDate) + ") · " : "";
       set("H" + (r1 + 1), pv + (x.bal > 0 ? "잔금 " + fm(x.bal * (1 + x.vat)) + "(" + md(x.balDate) + ")" : ""));
-      if (/^https?:/i.test(String(r.link || ""))) ws.getCell("L" + (r1 + 1)).value = { text: "발주요청", hyperlink: String(r.link) };
-      else if (String(r.link || "").trim()) ws.getCell("L" + (r1 + 1)).value = String(r.link).trim();
+      var lkS = String(r.link || "").trim(), lkU = (lkS.match(/https?:\/\/\S+/i) || [""])[0], lkT = lkS.replace(lkU, "").replace(/\s+/g, " ").trim();      // f828: 링크 · PO 번호 둘 다 있을 수 있다
+      if (lkU) ws.getCell("L" + (r1 + 1)).value = { text: "발주요청" + (lkT ? " · " + lkT : ""), hyperlink: lkU };
+      else if (lkS) ws.getCell("L" + (r1 + 1)).value = lkS;
     });
     for (var k = 40 + Math.min(g.items.length, 60) * 2; k <= 159; k++) ws.getRow(k).hidden = true;
     ws.getRow(2).hidden = true;
@@ -20251,7 +20252,7 @@ function dateSlots_(steps, cfg, mode) {
     fillList("nord-vendors", vendorsAll());
     NG = [ngBlank(), ngBlank(), ngBlank(), ngBlank(), ngBlank()];
     $("ng-head").innerHTML = "<th>#</th>" + NG_COLS.map(function (c) {
-      return '<th style="min-width:' + c.w + "px;width:" + c.w + 'px">' + esc(c.h) + (c.req ? " *" : (c.req2 ? " (둘 중 하나) *" : "")) + (c.auto ? " <small>(비우면 자동)</small>" : "") + "</th>";
+      return '<th style="min-width:' + c.w + "px;width:" + c.w + 'px">' + esc(c.h) + (c.req ? " *" : (c.req2 ? " (하나 이상) *" : "")) + (c.auto ? " <small>(비우면 자동)</small>" : "") + "</th>";
     }).join("");
     ngRender();
     $("ng-msg").textContent = "";
@@ -20590,11 +20591,10 @@ function dateSlots_(steps, cfg, mode) {
       if (!p.balAt && p.due) p.balAt = balDefault(p.due);
       // 신제품 줄은 품목명만 필수(나머지는 정해지면 [발주 수정]에서 채움)
       var bad = NG_COLS.filter(function (c) { return c.req && (p.newItem ? c.k === "name" : true) && !String(p[c.k] || "").trim(); }).map(function (c) { return c.k; });
-      // f135: 발주요청 링크 · PO 번호 — 둘 중 하나만(링크면 품의서에 '발주요청' 링크, PO 번호면 번호 그대로)
+      // f135 → f828: 발주요청 링크 · PO 번호 — 하나 이상(둘 다도 됨)(링크면 품의서에 '발주요청' 링크, PO 번호면 번호 그대로)
       var lk = String(p.link || "").trim(), po = String(p.po || "").trim();
       if (!p.newItem && !lk && !po) { bad.push("link"); bad.push("po"); }
-      if (lk && po) { bad.push("link"); bad.push("po"); }
-      p.link = lk || po; delete p.po;
+      p.link = lk && po ? lk + " " + po : lk || po; delete p.po;      // f828: 둘 다 넣어도 된다(하나 이상) — 링크 뒤에 띄어쓰기 · PO 번호
       ["qty", "price", "preRate"].forEach(function (k) { if (p[k] !== "" && isNaN(Number(p[k]))) bad.push(k); });
       if (p.preRate !== "" && !(Number(p.preRate) >= 0 && Number(p.preRate) <= 100) && bad.indexOf("preRate") < 0) bad.push("preRate");
       if (Number(p.preRate) > 0 && !p.preAt) bad.push("preAt");          // 선금이 있으면 지급예정도
@@ -20610,7 +20610,7 @@ function dateSlots_(steps, cfg, mode) {
       items.push(p);
     });
     if (errs.length) {
-      $("ng-msg").textContent = errs.join(", ") + "번째 줄에 빈 칸이나 잘못된 값이 있습니다(빨간 칸). 품목코드는 검색에서 고르거나, 처음 쓰는 코드면 [신제품]을 체크하세요. 발주요청 링크와 PO 번호는 둘 중 하나만 넣어 주세요.";
+      $("ng-msg").textContent = errs.join(", ") + "번째 줄에 빈 칸이나 잘못된 값이 있습니다(빨간 칸). 품목코드는 검색에서 고르거나, 처음 쓰는 코드면 [신제품]을 체크하세요. 발주요청 링크와 PO 번호는 하나 이상 넣어 주세요(둘 다 넣어도 됩니다).";
       return;
     }
     if (!items.length) { $("ng-msg").textContent = "입력한 줄이 없습니다."; return; }
