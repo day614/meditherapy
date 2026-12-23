@@ -171,6 +171,7 @@ function vnFix_(s) {
   t = t.replace(/^(\(주\)|㈜|주식회사|\(유\)|유한회사)\s*/, '').replace(/\s*(\(주\)|㈜|주식회사|\(유\)|유한회사)$/, '').replace(/,?\s*(co\.?\s*,?\s*(ltd|limited)\.?|limited|inc\.?|corp\.?)$/i, '').trim() || t0;
   var k = t.toLowerCase().replace(/[\s.,·_\-()（）\[\]]/g, '');
   if (RB_VN_MAP.hasOwnProperty(k)) return RB_VN_MAP[k];
+  var D = typeof vnDyn_ === 'function' ? vnDyn_() : {}; if (D.hasOwnProperty(k)) return D[k];      // f847: 새 업체 검토에서 '기존 업체로 합치기' 한 이름
   var m = /^중국\s*[_(（]?\s*(.*?)\s*[)）]?$/.exec(t);
   if (m && m[1] && !/[()]/.test(m[1])) return '중국 ' + (/[a-z]/i.test(m[1]) ? m[1].toUpperCase() : m[1]);
   return t;
