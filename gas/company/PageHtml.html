@@ -32630,7 +32630,7 @@ function dateSlots_(steps, cfg, mode) {
     var w0 = box.querySelector(".mstwrap"), sY = box.scrollTop, sX = w0 ? w0.scrollLeft : 0, sWY = w0 ? w0.scrollTop : 0;      // f768: 다시 그려도 보던 자리 그대로
     var dN = (MST.dsp || []).filter(function (d0) { return d0.state !== "취소"; }).length;
     var H = '<div class="pghead msthead"><div class="msthl"><h2 class="pgtitle">부자재 재고</h2><span class="mstsub">제조사 재고파일을 올리면 제조사 코드를 실행판 품목코드로 물려 보여 줍니다 · 매칭은 시트에 저장돼 다음 파일부터 자동</span></div>' +
-      '<div class="msthbtn"><button type="button" class="mstre" id="mst-dsph" title="폐기한 재고 · 폐기 비용 기록">폐기 이력' + (dN ? " " + dN : "") + '</button><button type="button" class="mstre" id="mst-xl" title="지금 화면에 보이는 재고(거르기 · 정렬 그대로)를 엑셀로">⬇ 엑셀 받기</button><button type="button" class="mstre" id="mst-re" title="시트에서 다시 읽기">↻ 새로고침</button><button type="button" class="primary" id="mst-up">제조사 재고파일 올리기</button></div></div>' +
+      '<div class="msthbtn"><button type="button" class="mstre" id="mst-dsph" title="폐기한 재고 · 폐기 비용 기록">폐기 이력' + (dN ? " " + dN : "") + '</button><button type="button" class="mstre" id="mst-xl" title="지금 화면에 보이는 재고(거르기 · 정렬 그대로)를 엑셀로">⬇ 엑셀 받기</button><button type="button" class="mstre" id="mst-xld" title="단상자 · 라벨 · 유저가이드 · 아웃박스 · 파우치 등 디자인 연결 자재만 — 거르기와 상관없이 올린 재고 전체에서(미매칭 줄도 이름으로 찾아 넣음)">⬇ 디자인 자재 엑셀</button><button type="button" class="mstre" id="mst-re" title="시트에서 다시 읽기">↻ 새로고침</button><button type="button" class="primary" id="mst-up">제조사 재고파일 올리기</button></div></div>' +
       (MST.err ? '<div class="mstwarn">불러오지 못했습니다: ' + esc(MST.err) + "</div>" : "") +
       (d && rows.length ? '<div class="msttiles">' +      // f816: 요약 칸
         '<div class="msttile"><span>품목</span><b>' + mstFmt(view.length) + '</b></div>' +
@@ -32915,6 +32915,64 @@ function dateSlots_(steps, cfg, mode) {
       });
     });
   }
+  /* f850(담당자: 디자인 자재 재고만 모아 리스트 — 재고파일을 다 올린 뒤 최종으로 받을 것): 거르기와 상관없이 올린 재고 전체 중 디자인 연결 자재
+     시트 ① 재고 줄 ② 자재코드별 합계 ③ 진행 발주 몫(어느 발주가 얼마를 잡았는지) */
+  function mstDesignXlsx() {
+    var RW = mstRows(); if (!RW.length) { toast("올린 재고가 없습니다"); return; }
+    var I = mstIdx(), U = mstUse(), TY = {};
+    if (BV_ALL) Object.keys(BV_ALL).forEach(function (p) { (BV_ALL[p] || []).forEach(function (o) { var c = mstC(o.code); if (c && c !== mstC(p) && o.type && !TY[c]) TY[c] = String(o.type).trim(); }); });
+    var L = [];
+    RW.forEach(function (r, i) {
+      var c = mstC(r.code), it = c ? I.db[c] : null, nm = c ? (it && it.name || r.name || "") : "", ty = c ? (TY[c] || (it && it.cat) || "") : "";
+      if (!CX_DESIGN.test(ty + " " + nm + " " + (c ? "" : (r.mname || "")))) return;
+      L.push({ i: i, r: r, c: c, it: it, nm: nm, ty: ty });
+    });
+    if (!L.length) { toast("디자인 자재 재고가 없습니다"); return; }
+    L.sort(function (a, b) { return (a.c || "~") < (b.c || "~") ? -1 : (a.c || "~") > (b.c || "~") ? 1 : String(a.r.mk).localeCompare(String(b.r.mk)); });
+    var nf = function (ws, cols) { cols.forEach(function (col) { ws.getColumn(col).numFmt = "#,##0"; }); };
+    var hd = function (ws, title, head, widths) { ws.addRow([title]); ws.getRow(1).font = { bold: true, size: 12 }; ws.addRow([]); ws.addRow(head); var hr = ws.getRow(3); hr.font = { bold: true }; hr.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F3F4" } }; widths.forEach(function (w, k) { ws.getColumn(k + 1).width = w; }); ws.views = [{ state: "frozen", ySplit: 3 }]; ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: head.length } }; };
+    var files = {}; RW.forEach(function (r) { files[mstK(r.mk) + "|" + String(r.loc || "")] = 1; });
+    vevLib(function () {
+      var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("디자인 자재 재고"), tot = 0;
+      hd(ws, "디자인 연결 자재 재고 — 올린 재고파일 " + Object.keys(files).length + "개 전체 · " + L.length + "줄 · " + todayIso(),
+        ["구분", "품목코드", "품목명", "제조사 품목명", "턴키/사급", "제조사", "보관처", "재고 기준일", "재고파일 수량", "발주 몫(사용 · 예약)", "남은 수량", "단가", "단가 출처", "재고금액(남은)", "쓰는 제품", "매입처"],
+        [12, 13, 40, 36, 9, 12, 16, 12, 12, 13, 11, 9, 9, 14, 30, 16]);
+      var byC = {};
+      L.forEach(function (x) {
+        var r = x.r, P = mstPrice(r), fq = mstN(r.qty), ql = U.rowLeft[x.i] == null ? fq : U.rowLeft[x.i], dq = U.rowDsp[x.i] || 0, amt = P.v ? Math.max(0, ql) * P.v : null;
+        if (amt) tot += amt;
+        var us = x.c && I.used[x.c] ? Object.keys(I.used[x.c]).sort() : [];
+        var row = ws.addRow([x.ty || "(이름으로 추정)", x.c || "(미매칭)", x.nm, r.mname || "", r.buy || "", r.mk || "", mstWhere(r), r.base || "", fq, fq - ql - dq || null, ql, P.v || null, P.v ? P.src : "", amt, us.join(", "), r.vendor || (x.it && x.it.vendor) || ""]);
+        if (!x.c) row.getCell(2).font = { color: { argb: "FFD92D20" } };
+        if (ql < 0) row.getCell(11).font = { color: { argb: "FFD92D20" }, bold: true };
+        var k = x.c || ("(미매칭) " + (r.mname || "")), g = byC[k] = byC[k] || { c: x.c, nm: x.nm || r.mname || "", ty: x.ty, fq: 0, ql: 0, amt: 0, at: {} };
+        g.fq += fq; g.ql += ql; g.amt += amt || 0; g.at[r.mk + (mstLocTxt(r) ? " · " + r.loc : "")] = (g.at[r.mk + (mstLocTxt(r) ? " · " + r.loc : "")] || 0) + ql;
+      });
+      var sm = ws.addRow(["합계"]); sm.font = { bold: true }; sm.getCell("N").value = Math.round(tot);
+      nf(ws, ["I", "J", "K", "L", "N"]);
+      var w2 = wb.addWorksheet("자재코드별 합계");
+      hd(w2, "디자인 연결 자재 — 자재코드별 합계(여러 제조사 · 보관처 합침)", ["구분", "품목코드", "품목명", "재고파일 수량", "남은 수량", "재고금액(남은)", "어디에 얼마(남은)"], [12, 13, 44, 13, 12, 15, 60]);
+      Object.keys(byC).sort().forEach(function (k) { var g = byC[k]; w2.addRow([g.ty || "", g.c || "(미매칭)", g.nm, g.fq, g.ql, Math.round(g.amt) || null, Object.keys(g.at).map(function (a) { return a + " " + Math.round(g.at[a]).toLocaleString(); }).join(" / ")]); });
+      nf(w2, ["D", "E", "F"]);
+      var w3 = wb.addWorksheet("발주별 몫");
+      hd(w3, "디자인 연결 자재 — 진행 발주가 잡은 몫(발주 상세 '재고(이 발주)' · 취소 검토와 같은 계산)", ["품목코드", "자재명", "제조사(재고)", "제품코드", "제품명", "차수", "발주일", "발주수량", "소요량", "이 발주 몫", "생산에 씀", "남은 예약", "단가", "예약 금액", "건 발주/저절로"], [13, 36, 12, 12, 34, 7, 11, 11, 8, 11, 11, 11, 9, 13, 11]);
+      var codes = {}; L.forEach(function (x) { if (x.c) codes[x.c] = x; });
+      Object.keys(U.by).forEach(function (k) {
+        var u = U.by[k]; if (!codes[u.code]) return;
+        var x0 = codes[u.code], pr = mstPrice(x0.r).v || 0;
+        u.list.forEach(function (o) { if (o.off || !(o.need > 0)) return; w3.addRow([u.code, x0.nm, u.mk, o.p, o.name, o.batch, o.at, o.qty, o.per, o.need, o.made || null, o.resv, pr || null, pr ? Math.round(o.resv * pr) : null, o.lk ? "건 발주" : "저절로"]); });
+      });
+      nf(w3, ["H", "J", "K", "L", "M", "N"]);
+      wb.xlsx.writeBuffer().then(function (buf) {
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+        a.download = "디자인자재_재고_" + todayIso().replace(/-/g, "") + ".xlsx";
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        toast("디자인 자재 " + L.length + "줄을 엑셀로 받았습니다");
+      });
+    });
+  }
   function mstDspXlsx() {
     var L = MST.dhL || []; if (!L.length) { toast("받을 기록이 없습니다"); return; }
     vevLib(function () {
@@ -33104,6 +33162,7 @@ function dateSlots_(steps, cfg, mode) {
     if (b.id === "mst-up") { mstPick(); return; }
     if (b.id === "mst-re") { mstLoad(true); return; }
     if (b.id === "mst-xl") { mstXlsx(); return; }
+    if (b.id === "mst-xld") { mstDesignXlsx(); return; }
     if (b.id === "mst-fbtn") { MST.fOpen = !MST.fOpen; mstDraw(); return; }
     if (b.id === "mst-rule") { MST.rOpen = !MST.rOpen; mstDraw(); return; }
     if (b.id === "mst-untile") { MST.f.un = !MST.f.un; mstDraw(); return; }
