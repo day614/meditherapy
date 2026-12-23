@@ -31916,7 +31916,9 @@ function dateSlots_(steps, cfg, mode) {
   }
   function mstPickHtml(r, tag) {
     var sg = mstSuggest(r, 6), cur = r.set ? r.set.join("+") : (r.code || "");
-    return '<div class="mstpk" data-mstpk="' + tag + '"><input data-mstfind="1" autocomplete="off" placeholder="품목코드 · 이름 (띄어 써서 여러 낱말)" value="' + esc(cur) + '"><button type="button" data-mstpkok="1">연결</button><button type="button" class="linkbtn" data-mstpkno="1">취소</button>' +
+    var ref = [r.mname ? "<b>" + esc(r.mname) + "</b>" : "", r.mc && String(r.mc).charAt(0) !== "@" ? "제조사 코드 " + esc(r.mc) : "", r.vendor ? "매입처 " + esc(r.vendor) : "", mstN(r.price) ? "단가 " + esc(mstFmt(mstN(r.price))) : "", r.qty !== "" && r.qty != null ? "수량 " + esc(mstFmt(mstN(r.qty))) : "", r.mk ? esc(r.mk) : ""].filter(Boolean);
+    // f849(담당자: 누르면 제조사 품목명이 뭐였는지 알아야 비교하고 고른다) — 고르는 칸 맨 위에 제조사 재고파일 그대로의 이름 · 코드 · 매입처 · 단가
+    return '<div class="mstpk" data-mstpk="' + tag + '">' + (ref.length ? '<div style="margin:0 0 6px;padding:6px 8px;background:#fff8e6;border:1px solid #f0d9a0;border-radius:6px;font-size:12.5px;line-height:1.5">제조사 품목명: ' + ref.join(' <span style="color:#aaa">·</span> ') + "</div>" : "") + '<input data-mstfind="1" autocomplete="off" placeholder="품목코드 · 이름 (띄어 써서 여러 낱말)" value="' + esc(cur) + '"><button type="button" data-mstpkok="1">연결</button><button type="button" class="linkbtn" data-mstpkno="1">취소</button>' +
       '<div class="mstsub">두 자재를 묶으려면 + 로 이어 적기 (예: A+B)</div>' +
       (sg.length ? '<div class="mstsg">' + sg.map(function (x) { return '<div class="mstsgw">' + mstSgBtn(x, r.vendor, 'data-mstsg="' + esc(x.c) + '"') + '<button type="button" class="mstsgadd" data-mstsgadd="' + esc(x.c) + '" title="칸에 적힌 코드에 이어 묶습니다(저장은 [연결])">＋ 묶기</button></div>'; }).join("") + "</div>" : "") + "</div>";
   }
