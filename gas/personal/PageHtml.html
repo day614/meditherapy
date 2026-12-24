@@ -30891,7 +30891,12 @@ function dateSlots_(steps, cfg, mode) {
   /** f756: 이 코드를 BOM 에서 누구에게 · 어떻게 사는지 — '아이팩 · 턴키 · H0053AA1 1~2차' (같은 이름 코드를 고를 때 구별) */
   function mstCodeInfo(c) {
     var I = mstIdx(), L = I.bi[mstC(c)] || [], it = I.db[mstC(c)] || {};
-    if (!L.length) return it.vendor ? String(it.vendor) + " · BOM 에 없음" : "BOM 에 없음";
+    if (!L.length) {      // f855(담당자: 왜 업체명이 안 나와) — 완제품 코드면 제조사를, 아니면 품목 DB 업체를
+      var pc = mstC(c), mk = {}; mstPoRows().forEach(function (o) { if (mstC(o.code) === pc && o.vendor) mk[vnFix(o.vendor)] = 1; });
+      var mks = Object.keys(mk);
+      if (mks.length || (typeof BV_ALL !== "undefined" && BV_ALL && BV_ALL[pc])) return "완제품(자재 코드 아님) · 제조사 " + (mks.slice(0, 2).join(", ") || "?");
+      return (it.vendor ? String(it.vendor) : "업체 없음") + " · BOM 에 없음";
+    }
     var seen = {}, out = [];
     L.slice().sort(function (a, b) { return (a.e ? 1 : 0) - (b.e ? 1 : 0); }).forEach(function (x) {
       var t = (x.v || it.vendor || "업체 없음") + " · " + (x.b || "턴키") + " · " + x.p + (x.s ? " " + x.s + (x.e ? (x.e === x.s ? "" : "~" + x.e) : "~") : (x.e ? " ~" + x.e : ""));
@@ -30976,7 +30981,7 @@ function dateSlots_(steps, cfg, mode) {
   function mstSgBtn(x, fv, attr) {
     var ok = mstVendOk(x.c, fv), mo = x.mko || { ok: null, mks: [] };
     return '<button type="button" ' + attr + ' class="mstsgb' + (ok === false || mo.ok === false ? " off" : "") + '" title="' + esc(x.it.name + " · 이름 " + Math.round(x.s * 100) + "%") + '"><b>' + esc(x.c) + "</b> " + esc(String(x.it.name || "")) +
-      '<span class="mstsgi">' + esc(mstCodeInfo(x.c)) + (ok === true ? ' <em class="ok">✓ 매입처 같음</em>' : ok === false ? ' <em>매입처 다름</em>' : "") +
+      '<span class="mstsgi">' + esc(mstCodeInfo(x.c)) + (ok === true ? ' <em class="ok">✓ 매입처 같음</em>' : ok === false ? ' <em>매입처 다름' + (fv ? " — 재고파일 " + esc(fv) : "") + "</em>" : "") +
       (mo.ok === false ? ' <em>✗ 제조사 다름 — ' + esc(mo.mks.slice(0, 2).join(" · ")) + ' 제품 자재</em>' : mo.ok === true ? ' <em class="ok">✓ 같은 제조사 제품</em>' : "") +
       (x.tf !== undefined ? '<span class="msttf">' + (x.tfBest ? '<em class="ok">✓ 입고 시기 맞음</em>' : "") + mstTfTxt(x) + "</span>" : "") + "</span></button>";
   }
