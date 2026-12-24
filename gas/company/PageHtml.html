@@ -33124,7 +33124,7 @@ function dateSlots_(steps, cfg, mode) {
     if (t.dataset.mstui != null) { mstUpPick(Number(t.dataset.mstui), c); return; }
     if (t.dataset.mstuia != null) { mstUpAdd(Number(t.dataset.mstuia), c); return; }
     var pre = t.value.indexOf("+") > -1 ? t.value.split("+").slice(0, -1).join("+").trim() + "+" : "";
-    t.value = pre + c; t.focus();
+    t.value = pre + c; t.focus({ preventScroll: true });
   }
   document.addEventListener("input", function (e) { var t = e.target; if (t.dataset && t.dataset.mstfind) mstFindDraw(t); });
   document.addEventListener("mousedown", function (e) { if (e.target.closest && e.target.closest(".mstfl")) e.preventDefault(); }, true);      // 칸에서 벗어나지 않게(change 로 잘못된 값이 들어가지 않게)
@@ -33232,7 +33232,7 @@ function dateSlots_(steps, cfg, mode) {
     if (b.dataset.mstsgq) { var qa = b.dataset.mstsgq.split("|"), qr = mstRows()[+qa[0]]; if (qr) mstMapSave(qr, qa[1]); return; }      // f794
     var pk = b.closest(".mstpk"); if (!pk || pk.dataset.mstpk !== "ed") return;
     if (b.dataset.mstpkno) { MST.ed = null; mstDraw(); return; }
-    if (b.dataset.mstsgadd) { var ia = pk.querySelector("input"), va = ia.value.trim(); if (mstCodes(va).indexOf(b.dataset.mstsgadd) < 0) ia.value = (va ? va + "+" : "") + b.dataset.mstsgadd; ia.focus(); return; }      // f766
+    if (b.dataset.mstsgadd) { var ia = pk.querySelector("input"), va = ia.value.trim(); if (mstCodes(va).indexOf(b.dataset.mstsgadd) < 0) ia.value = (va ? va + "+" : "") + b.dataset.mstsgadd; ia.focus({ preventScroll: true });      /* f854: 묶을 때 화면이 내려가지 않게 */ return; }      // f766
     if (b.dataset.mstsg) pk.querySelector("input").value = b.dataset.mstsg;
     if (b.dataset.mstsg || b.dataset.mstpkok) {
       var r = mstRows()[MST.ed.i], v = pk.querySelector("input").value.trim(), c = v ? mstCodeOk(v) : "";
@@ -33486,7 +33486,7 @@ function dateSlots_(steps, cfg, mode) {
     if (b.dataset.mstux) { var ql = (MST.q && MST.q.length) || 0; if (!ql) { if (confirm("올리기를 그만둘까요?")) { MST.up = null; mstUpDraw(); } return; }
       var sk = confirm("이 파일은 건너뛰고 다음 파일(" + ql + "개 남음)로 갈까요?\n[취소] = 남은 파일까지 모두 그만두기"); MST.up = null; mstUpDraw(); if (sk) mstNext(); else { MST.q = null; MST.qn = 0; } return; }
     if (b.dataset.mstus != null) { mstUpPick(Number(b.dataset.mstus), b.dataset.c); return; }
-    if (b.dataset.mstuadd != null) { var ao = MST.up.rows[Number(b.dataset.mstuadd)]; if (ao) { ao.addOpen = true; ao._keep = 1; mstUpDraw(); var ai = document.querySelector('#mstUp [data-mstuia="' + b.dataset.mstuadd + '"]'); if (ai) ai.focus(); } return; }
+    if (b.dataset.mstuadd != null) { var ao = MST.up.rows[Number(b.dataset.mstuadd)]; if (ao) { ao.addOpen = true; ao._keep = 1; mstUpDraw(); var ai = document.querySelector('#mstUp [data-mstuia="' + b.dataset.mstuadd + '"]'); if (ai) ai.focus({ preventScroll: true }); } return; }
     if (b.dataset.mstuaddx != null) { var ax = MST.up.rows[Number(b.dataset.mstuaddx)]; if (ax) { ax.addOpen = false; mstUpDraw(); } return; }
     if (b.dataset.mstusa != null) { mstUpAdd(Number(b.dataset.mstusa), b.dataset.c); return; }
     if (b.dataset.mstuprm != null) { var ro2 = MST.up.rows[Number(b.dataset.mstuprm)]; if (ro2) mstUpPick(Number(b.dataset.mstuprm), mstCodes(ro2.code).filter(function (c) { return c !== b.dataset.c; }).join("+")); return; }
