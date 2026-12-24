@@ -30995,7 +30995,7 @@ function dateSlots_(steps, cfg, mode) {
     R.forEach(function (r) {
       var cs = mstCodes(r.code);
       if (cs.length < 2) { out.push(r); return; }
-      cs.forEach(function (c, k) { var x = Object.assign({}, r, { code: c, set: cs, setK: k }); if (k) { x.setNoP = mstN(r.price) > 0; x.price = ""; } out.push(x); });
+      cs.forEach(function (c, k) { var x = Object.assign({}, r, { code: c, set: cs, setK: k, setP: mstN(r.price) }); if (k) { x.setNoP = mstN(r.price) > 0; x.price = ""; } out.push(x); });
     });
     mstRows.src = R; mstRows.v = out; return out;
   }
@@ -31003,7 +31003,12 @@ function dateSlots_(steps, cfg, mode) {
   /** 보여 줄 단가: 파일 단가 → BOM 단가 → 품목 DB 단가 */
   function mstPrice(r) {
     var I = mstIdx(), c = mstC(r.code);
-    if (r.set && r.set.length > 1 && r.set.every(function (k) { return I.price[mstC(k)]; })) return { v: I.price[c].v, src: "BOM", p: I.price[c].p };      // f865: 묶음 줄은 자재마다 BOM 단가(파일 단가는 묶음 전체라 두 번 세지 않게)
+    if (r.set && r.set.length > 1 && r.set.every(function (k) { return I.price[mstC(k)]; })) {      // f866: 묶음(제조사 1줄 = 우리 코드 여럿) — 수량은 그대로, 제조사 단가를 BOM 단가 비율로 나눔(합 = 제조사 단가)
+      var bs = r.set.reduce(function (a, k) { return a + I.price[mstC(k)].v; }, 0), fp = mstN(r.setP), bv = I.price[c].v;
+      if (!(fp > 0)) return { v: bv, src: "BOM", p: I.price[c].p };
+      var nt = Math.abs(fp - bs) >= 0.5 ? "묶음 단가 다름 · 제조사 " + mstFmt(fp) + " / BOM 합 " + mstFmt(Math.round(bs * 100) / 100) : "";
+      return { v: Math.round(fp * bv / bs * 100) / 100, src: "묶음 나눔", note: nt, tip: "제조사 묶음 단가 " + mstFmt(fp) + " 를 BOM 단가 비율로 나눔 — " + r.set.map(function (k) { return mstC(k) + " BOM " + mstFmt(I.price[mstC(k)].v); }).join(" + ") + " = " + mstFmt(Math.round(bs * 100) / 100) };
+    }
     if (r.setNoP) return { v: 0, src: "묶음 첫 줄" };
     if (mstN(r.price) > 0) return { v: mstN(r.price), src: "파일" };
     if (c && I.price[c]) return { v: I.price[c].v, src: "BOM", p: I.price[c].p };
@@ -31492,7 +31497,7 @@ function dateSlots_(steps, cfg, mode) {
         '<td class="num"><b title="현재고(재고파일 수량)">' + mstFmt(mstN(r.qty)) + '</b>' + (uu || dq ? '<div class="mstsub" title="현재고 ' + mstFmt(mstN(r.qty)) + ' − 발주 몫(생산에 씀 + 생산 전 예약)' + (dq ? ' − 폐기' : '') + ' ' + mstFmt(mstN(r.qty) - ql) + '">사용 후 <b' + (ql < 0 ? ' class="mstwarn"' : ' style="color:#1f6feb"') + '>' + mstFmt(ql) + '</b></div>' : "") + (dq ? '<div class="mstsub mstdq" title="' + esc(mstDspTip(x.i)) + '">폐기 ' + mstFmt(dq) + "</div>" : "") + '</td><td class="mstacttd"><div class="mstact">' + (uu ? '<button type="button" class="mstab use' + (MST.useOpen === x.i ? " open" : "") + '" data-mstuse="' + x.i + '" title="발주 몫 ' + mstFmt(mstN(r.qty) - ql) + '(기준일 뒤 생산에 쓴 것 + 아직 생산 전 발주 예약) — 누르면 발주 건 목록">' + (function () { var on = uu.list.filter(function (z) { return !z.off; }).length, of = uu.list.length - on; return on ? "사용 " + on + "건" + (of ? " · 뺌 " + of : "") : "차감 안 함 " + of; })() + " " + (MST.useOpen === x.i ? "▴" : "▾") + "</button>" : "") + (c && r.buy === "사급" ? (lkN ? '<span class="mstab lbl" title="새 발주 등록 때 사급 자재 줄에서 [재고 쓰기]로 건 제품 발주">새 발주에서 씀 ' + lkN + "건</span>" : "") : c ? '<button type="button" class="mstab lk' + (lkN ? " on" : "") + '" data-mstlk="' + x.i + '" title="실행판이 자동으로 못 잡은 발주만 더합니다(이미 사용에 있는 발주를 또 걸어도 두 번 빠지지 않습니다) — 잘못 잡힌 발주는 [사용 N건 ▾]을 펼쳐 [빼기]">' + (uu ? "+ 빠진 발주 추가" : lkN ? "+ 빠진 발주 추가(건 " + lkN + "건 다 끝남)" : "+ 빠진 발주 추가") + "</button>" : "") + '</div></td>' +
         '<td class="mstloc" title="' + esc(r.mk + (mstLocTxt(r) ? " · " + r.loc : "") + (r.base ? " · 재고 기준일 " + r.base : "") + (r.inAt ? " · 입고일 " + r.inAt : "")) + '"><div class="msti1"><span class="mstin">' + esc(r.mk) + (mstLocShow(r) ? ' <span class="mstsub">' + esc(r.loc) + '</span>' : "") + '</span></div>' +
           (r.inAt || JD.age ? '<div class="mstsub">' + (r.inAt ? esc(String(r.inAt).replace(/^20(\d\d)-(\d\d)-(\d\d).*$/, "$1/$2/$3")) : "") + (JD.age ? (r.inAt ? " · " : "") + '<span class="' + JD.ageCls + '" title="입고 뒤 지난 기간">' + esc(JD.age) + "</span>" : "") + "</div>" : "") + '</td>' +
-        '<td class="num"><b title="현재고 금액">' + (P.v ? mstFmt(amt0) : "") + '</b>' + (P.v && (uu || dq) ? '<div class="mstsub">사용 후 ' + mstFmt(amt) + '</div>' : "") + (P.v ? '<div class="mstsub" title="' + (P.src === "BOM" ? "BOM 단가(단가 × 환율) · " + esc(P.p) : P.src === "파일" ? "재고파일 단가" : "품목 DB 단가") + '">@' + mstFmt(P.v) + " · " + esc(P.src) + "</div>" : "") + '</td></tr>' +
+        '<td class="num"><b title="현재고 금액">' + (P.v ? mstFmt(amt0) : "") + '</b>' + (P.v && (uu || dq) ? '<div class="mstsub">사용 후 ' + mstFmt(amt) + '</div>' : "") + (P.v ? '<div class="mstsub" title="' + (P.tip ? esc(P.tip) : P.src === "BOM" ? "BOM 단가(단가 × 환율) · " + esc(P.p) : P.src === "파일" ? "재고파일 단가" : "품목 DB 단가") + '">@' + mstFmt(P.v) + " · " + esc(P.src) + "</div>" + (P.note ? '<div class="mstwarn">' + esc(P.note) + "</div>" : "") : "") + '</td></tr>' +
         (uu && MST.useOpen === x.i ? '<tr class="mstuserow"><td colspan="2"></td><td colspan="7">' + mstUseHtml(uu) + "</td></tr>" : "");
     }).join("");
     var tot = sum.턴키 + sum.사급 + sum.기타;
