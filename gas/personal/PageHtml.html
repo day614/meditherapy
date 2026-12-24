@@ -32171,7 +32171,15 @@ function dateSlots_(steps, cfg, mode) {
   }
   /** 줄마다 매칭: 매칭 DB(제조사 · 제조사코드) → 제조사코드가 곧 실행판 코드 → 약호가 실행판 코드. 손으로 고른 것(how 'pick')은 그대로 */
   function mstMatchAll(first) {
-    var U = MST.up, I = mstIdx(), mk = mstK(U.mk), map = {};
+    var U = MST.up, I = mstIdx();
+    // f857(담당자: 다시 올리니 매칭이 하나도 안 나옴 — 제조사 칸이 비면 매칭 DB 를 못 찾았다): 제조사가 비었으면 이 파일의 제조사 코드가 가장 많이 매칭 DB 에 있는 제조사로 채운다
+    if (!String(U.mk || "").trim()) {
+      var mcs = {}, hit = {}, nm = {}; U.rows.forEach(function (o) { var c = String(o.mc || "").trim(); if (c) mcs[c] = 1; });
+      ((MST.d && MST.d.maps) || []).forEach(function (m) { if (mcs[String(m.mc).trim()]) { var k = mstK(m.mk); hit[k] = (hit[k] || 0) + 1; nm[k] = nm[k] || m.mk; } });
+      var best = Object.keys(hit).sort(function (a, b) { return hit[b] - hit[a]; })[0];
+      if (best && hit[best] >= 3) { U.mk = nm[best]; U.mkGuess = 1; try { toast("제조사를 매칭 DB 로 '" + U.mk + "' 로 채웠습니다(" + hit[best] + "개 코드 일치) — 보관처는 직접 확인해 주세요"); } catch (eT) { /* 넘어간다 */ } }
+    }
+    var mk = mstK(U.mk), map = {};
     ((MST.d && MST.d.maps) || []).forEach(function (m) { if (mstK(m.mk) === mk) map[String(m.mc).trim()] = m.code; });
     U.rows.forEach(function (o) {
       if (!first && o.how === "pick") return;
