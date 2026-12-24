@@ -31088,13 +31088,15 @@ function dateSlots_(steps, cfg, mode) {
       Object.keys(out.by).forEach(function (k) { out.by[k].list.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }); out.by[k].base = tk[k].base; out.by[k].qty = tk[k].qty; out.by[k].mk = tk[k].mk; out.by[k].code = tk[k].code; });
     }
     // 줄마다 남은 수량(같은 제조사 · 코드 줄이 여럿이면 앞 줄부터 뺀다 — 모자라면 마지막 줄이 마이너스)
-    var left = {}; Object.keys(out.by).forEach(function (k) { left[k] = out.by[k].used; });
+    var left = {}, madeL = {}; Object.keys(out.by).forEach(function (k) { left[k] = out.by[k].used; madeL[k] = Math.min(left[k], out.by[k].list.reduce(function (s, x) { return s + (x.off ? 0 : (Number(x.made) || 0)); }, 0)); });
+    out.rowMade = {}; out.rowResv = {};      // f859: 줄마다 발주 몫 = 생산에 씀(앞에서부터) + 사용 예정(예약)
     var lastI = {}; rows.forEach(function (r, i) { var c = mstC(r.code); if (c) lastI[mstK(r.mk) + "|" + c] = i; });
     rows.forEach(function (r, i) {
       var c = mstC(r.code), k = mstK(r.mk) + "|" + c, q = mstN(r.qty);
       if (!c || !left[k]) { out.rowLeft[i] = q; return; }
       var take = lastI[k] === i ? left[k] : Math.min(left[k], Math.max(0, q));
       left[k] -= take; out.rowLeft[i] = q - take;
+      var mt = Math.min(take, madeL[k] || 0); madeL[k] = (madeL[k] || 0) - mt; out.rowMade[i] = mt; out.rowResv[i] = take - mt;
     });
     mstDspApply(rows, out);
     mstUse.t = Date.now(); mstUse.p = P; mstUse.n = P.length; mstUse.b = BV_ALL; mstUse.d = d; mstUse.lc = LN_CACHE; mstUse.lk = MST.lk; mstUse.ds = MST.dsp;
@@ -31750,7 +31752,7 @@ function dateSlots_(steps, cfg, mode) {
     var cond = [F.buy || "구분 전체", F.mk || "제조사 전체", F.loc || "보관처 전체"].concat(LT ? [LT.toLocaleString() + "개 미만"] : []).concat(F.q ? ["찾기 '" + String(F.q).trim() + "'"] : []).concat(F.un ? ["미매칭만"] : []).join(" · ");
     vevLib(function () {
       var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("부자재 재고");
-      var head = ["구분(재고파일)", "BOM 매입정보", "품목코드", "묶음", "제조사 코드", "품목명", "제조사 품목명", "매입처", "수량(남은)", "재고파일 수량", "발주 몫(사용 · 예약)", "폐기", "사용 · 예약 건수", "제조사", "보관처", "재고 기준일", "입고일", "단가", "단가 출처", "재고금액", "쓰는 BOM", "재고 판단"];
+      var head = ["구분(재고파일)", "BOM 매입정보", "품목코드", "묶음", "제조사 코드", "품목명", "제조사 품목명", "매입처", "수량(남은)", "재고파일 수량", "발주 몫(합계)", "└ 생산에 씀", "└ 사용 예정(예약)", "사용 예정 발주", "폐기", "사용 · 예약 건수", "제조사", "보관처", "재고 기준일", "입고일", "단가", "단가 출처", "재고금액", "쓰는 BOM", "재고 판단"];
       ws.addRow(["부자재 재고 — " + cond + " · " + ord.length + "줄 · " + todayIso()]); ws.getRow(1).font = { bold: true, size: 12 };
       ws.addRow([]);
       ws.addRow(head); var hr = ws.getRow(3); hr.font = { bold: true }; hr.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F3F4" } };
@@ -31762,16 +31764,17 @@ function dateSlots_(steps, cfg, mode) {
         tmp.innerHTML = mstBuyCell(r, c, I, uu); var bom = Array.prototype.map.call(tmp.querySelectorAll(".mstsub"), function (n) { return n.textContent.trim(); }).join(" / ");
         var us = c && I.used[c] ? Object.keys(I.used[c]).sort(function (a, b) { return (I.used[c][b] ? 1 : 0) - (I.used[c][a] ? 1 : 0) || a.localeCompare(b); }) : [];
         var row = ws.addRow([r.buy || "", bom, c || "(미매칭)", r.set ? (r.setK + 1) + "/" + r.set.length + " " + r.set.join(" + ") : "", r.mc && String(r.mc).charAt(0) !== "@" ? r.mc : "",
-          c ? (it && it.name || r.name || "") : "", r.mname || "", r.vendor || (it && it.vendor) || "", ql, fq, uu ? fq - ql - dq : null, dq || null, uu ? uu.list.length : null,
+          c ? (it && it.name || r.name || "") : "", r.mname || "", r.vendor || (it && it.vendor) || "", ql, fq, uu ? fq - ql - dq : null, U.rowMade[x.i] || null, U.rowResv[x.i] || null,
+          (U.rowResv[x.i] && uu ? uu.list.filter(function (o) { return !o.off && o.resv > 0; }).map(function (o) { return [o.name || o.p, o.batch, mstFmt(o.resv) + "개"].filter(Boolean).join(" "); }).join(" / ") : ""), dq || null, uu ? uu.list.length : null,
           r.mk || "", mstWhere(r), r.base || "", r.inAt || "", P.v || null, P.v ? P.src : "", amt, us.join(", "), (tmp.innerHTML = mstJudge(r, c, I, ql), Array.prototype.map.call(tmp.querySelectorAll(".mstjd > span"), function (n) { return n.textContent.trim(); }).join(" / "))]);
         if (ql < 0) row.getCell(9).font = { color: { argb: "FFD92D20" }, bold: true };
         if (!c) row.getCell(3).font = { color: { argb: "FFD92D20" } };
       });
       var last = ord.length + 3, sum = ws.addRow(["합계"]); sum.font = { bold: true };
-      sum.getCell("T").value = { formula: "SUBTOTAL(9,T4:T" + last + ")", result: Math.round(tot) };
+      sum.getCell("W").value = { formula: "SUBTOTAL(9,W4:W" + last + ")", result: Math.round(tot) };
       sum.getCell("I").value = { formula: "SUBTOTAL(9,I4:I" + last + ")", result: ord.reduce(function (s, x) { var q = U.rowLeft[x.i] == null ? mstN(x.r.qty) : U.rowLeft[x.i]; return s + q; }, 0) };
-      [12, 22, 13, 18, 16, 32, 26, 16, 11, 11, 13, 9, 10, 14, 16, 12, 12, 10, 9, 13, 30, 60].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
-      ["I", "J", "K", "L", "M", "R", "T"].forEach(function (col) { ws.getColumn(col).numFmt = "#,##0"; });
+      [12, 22, 13, 18, 16, 32, 26, 16, 11, 11, 13, 11, 13, 40, 9, 10, 14, 16, 12, 12, 10, 9, 13, 30, 60].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
+      ["I", "J", "K", "L", "M", "O", "P", "U", "W"].forEach(function (col) { ws.getColumn(col).numFmt = "#,##0"; });
       ws.views = [{ state: "frozen", ySplit: 3 }];
       ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: head.length } };
       wb.xlsx.writeBuffer().then(function (buf) {
