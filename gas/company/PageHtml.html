@@ -32614,7 +32614,11 @@ function dateSlots_(steps, cfg, mode) {
     var d = MST.d, F = MST.f, I = mstIdx(), rows = mstRows();
     var mks = {}, locs = {}; rows.forEach(function (r) { mks[r.mk] = 1; if (!F.mk || r.mk === F.mk) locs[mstWhere(r)] = 1; }); if (F.loc && !locs[F.loc]) F.loc = "";      // f823: 예전 값 "(보관처 없음)" 이 남아 있으면 전체로
     var q = String(F.q || "").trim().toLowerCase(), U0 = mstUse(), LT = mstLt();
-    var qlOf = function (i, r) { return U0.rowLeft[i] == null ? mstN(r.qty) : U0.rowLeft[i]; };
+    var qlOf = function (i, r) {      // f873: 묶음(용기 + 라벨 붙어 있음)은 한 줄 — 사용 후는 묶인 코드 중 적은 쪽(하나라도 쓰면 붙은 채로 나감)
+      var f = function (j) { return U0.rowLeft[j] == null ? mstN(rows[j].qty) : U0.rowLeft[j]; };
+      if (r.set && r.set.length > 1 && !r.setK) { var m = f(i); for (var k = 1; k < r.set.length; k++) if (rows[i + k] && rows[i + k].set === r.set) m = Math.min(m, f(i + k)); return m; }
+      return f(i);
+    };
     var view = rows.map(function (r, i) { return { r: r, i: i }; }).filter(function (x) {
       var r = x.r;
       if (!(mstN(r.qty) > 0)) return false;      // f769b: 예전에 올린 수량 0 줄도 안 보임
@@ -32628,6 +32632,10 @@ function dateSlots_(steps, cfg, mode) {
       if (q) { var it = I.db[mstC(r.code)] || {}; if ((r.mc + " " + r.code + " " + r.name + " " + (r.mname || "") + " " + (it.name || "") + " " + r.vendor + " " + r.loc).toLowerCase().indexOf(q) < 0) return false; }
       return true;
     });
+    var seenB = {}; view = view.reduce(function (a, x) {      // f873: 묶음 줄은 첫 줄 하나로(수량 · 금액 한 번만)
+      if (x.r.set && x.r.set.length > 1) { var k0 = x.i - (x.r.setK || 0); if (!(rows[k0] && rows[k0].set === x.r.set)) k0 = x.i; if (seenB[k0]) return a; seenB[k0] = 1; if (k0 !== x.i) x = { r: rows[k0], i: k0 }; }
+      a.push(x); return a;
+    }, []);
     view.sort(function (a, b) { return String(a.r.buy).localeCompare(String(b.r.buy)) || String(a.r.mk).localeCompare(String(b.r.mk)) || String(a.r.loc).localeCompare(String(b.r.loc)) || String(a.r.set ? a.r.set[0] : a.r.code || "~").localeCompare(String(b.r.set ? b.r.set[0] : b.r.code || "~")) || (a.r.setK || 0) - (b.r.setK || 0) || a.i - b.i; });
     // f775: 폐기할 줄 고르기 — 지금 보이는 줄 중 코드가 있고 남은 수량이 있는 줄만 · 필터에서 빠진 줄은 고른 것도 풂
     var selOk = {}; view.forEach(function (x) { if (qlOf(x.i, x.r) > 0 || !mstC(x.r.code)) selOk[mstSelK(x.r)] = x; });      // f816: 미매칭 줄도 골라 지울 수 있게(폐기는 코드 있는 줄만)
@@ -32638,13 +32646,13 @@ function dateSlots_(steps, cfg, mode) {
     MST.selOk = selOk; MST.view = view;      // f779: 엑셀 받기 = 지금 거른 줄
     var sum = { 턴키: 0, 사급: 0, 기타: 0 }, un = 0, sumL = 0;
     var tr = view.map(function (x) {
-      var r = x.r, c = mstC(r.code), it = I.db[c] || null, P = mstPrice(r), U = mstUse(), uk = mstK(r.mk) + "|" + c, uu = c ? U.by[uk] : null, lkN = c ? Object.keys(mstLkIdx().k[uk] || {}).filter(function (x) { return x.indexOf("x:") !== 0; }).length : 0, ql = U.rowLeft[x.i] == null ? mstN(r.qty) : U.rowLeft[x.i], amt = Math.max(0, ql) * P.v, amt0 = Math.max(0, mstN(r.qty)) * P.v;      // f864: 현재고 / 사용 후 나눠 보기
+      var r = x.r, c = mstC(r.code), it = I.db[c] || null, P = mstPrice(r), U = mstUse(), uk = mstK(r.mk) + "|" + c, uu = c ? U.by[uk] : null, lkN = c ? Object.keys(mstLkIdx().k[uk] || {}).filter(function (x) { return x.indexOf("x:") !== 0; }).length : 0, ql = qlOf(x.i, r), amt = Math.max(0, ql) * P.v, amt0 = Math.max(0, mstN(r.qty)) * P.v;      // f864: 현재고 / 사용 후 나눠 보기
       sum[r.buy === "턴키" || r.buy === "사급" ? r.buy : "기타"] += amt0; sumL += amt; if (!c) un++;
       var us = c && I.used[c] ? Object.keys(I.used[c]).sort(function (a, b) { return (I.used[c][b] ? 1 : 0) - (I.used[c][a] ? 1 : 0) || a.localeCompare(b); }) : [];
       var JD = mstJudgeD(r, c, I, ql);
       var usH = us.slice(0, 2).map(function (p) { return '<button type="button" class="mstab mstbom' + (I.used[c][p] ? "" : " old") + '" data-mstbom="' + esc(p) + '" title="' + (I.used[c][p] ? "BOM 보기" : "지난 차수에만 — BOM 보기") + '">' + esc(p) + "</button>"; }).join(" ") + (us.length > 2 ? ' <span class="mstsub" title="' + esc(us.slice(2).join(", ")) + '">+' + (us.length - 2) + "</span>" : "");
       var ed = MST.ed && MST.ed.i === x.i;
-      var codeH = (ed ? '<span class="mstsub">코드 연결 중 → 오른쪽</span>' : c ? '<b>' + esc(c) + '</b> <button type="button" class="mstedb" data-msted="' + x.i + '" title="매칭 바꾸기">✎</button>' + (it ? "" : '<div class="mstwarn">품목 DB 에 없음</div>') + (r.set && r.set.some(function (sc) { return mstVendOk(sc, r.vendor) !== false; }) ? "" : mstVendWarn(c, r.vendor, 1))
+      var codeH = (ed ? '<span class="mstsub">코드 연결 중 → 오른쪽</span>' : c ? '<b>' + esc(r.set && r.set.length > 1 ? r.set.map(mstC).join(" + ") : c) + '</b> <button type="button" class="mstedb" data-msted="' + x.i + '" title="매칭 바꾸기">✎</button>' + (it ? "" : '<div class="mstwarn">품목 DB 에 없음</div>') + (r.set && r.set.some(function (sc) { return mstVendOk(sc, r.vendor) !== false; }) ? "" : mstVendWarn(c, r.vendor, 1))
         : '<button type="button" class="mstlink" data-msted="' + x.i + '">코드 연결</button>') + (r.set && !ed ? '<div class="mstset" title="제조사 코드 하나에 우리 코드 ' + r.set.length + '개를 묶었습니다 — 같은 수량이 코드마다 재고로 잡히고, 차감은 코드마다 따로">묶음 ' + (r.setK + 1) + "/" + r.set.length + " · " + esc(r.set.join(" + ")) + "</div>" : "") + (r.mc && String(r.mc).charAt(0) !== "@" ? '<div class="mstsub" title="제조사 코드">' + esc(r.mc) + "</div>" : "");
       var sk = mstSelK(r), dq = U.rowDsp[x.i] || 0, can = !!(ql > 0 || !c);
       return '<tr data-mstvi="' + x.i + '" class="' + (c ? "" : "mstun") + (MST.sel[sk] ? " mstsel" : "") + '"><td class="mstck">' + (can ? '<input type="checkbox" data-mstsel="' + esc(sk) + '"' + (MST.sel[sk] ? " checked" : "") + ' title="폐기하거나 지울 줄로 고르기">' : '<input type="checkbox" disabled title="남은 수량이 없습니다">') + '</td><td>' + mstBuyCell(r, c, I, uu) + '</td>' +
@@ -32665,7 +32673,7 @@ function dateSlots_(steps, cfg, mode) {
           return '<td class="mstnm mstitem' + (!c && !ed ? ' mstnmun" colspan="3' : "") + '">' + (ed ? mstPickHtml(r, "ed") : "") +
             '<div class="msti1">' + (c ? '<b class="mstic">' + esc(c) + '</b><button type="button" class="mstedb" data-msted="' + x.i + '" title="매칭 바꾸기">✎</button>' : (ed ? "" : '<button type="button" class="mstlink" data-msted="' + x.i + '">코드 연결</button>')) +
               (c ? "" : '<span class="mstsub">미매칭</span>' + (ed ? "" : mstSgLine(r, x.i))) + '</div>' +      // f819: 추천은 첫 줄 빈 자리에
-            (c ? '<div class="mstin" title="' + esc(nmT) + '">' + esc(it && it.name || r.name || "-") + '</div>' : (r.mname && !ed ? '<div class="mstin mstinun" title="' + esc(nmT) + '">' + esc(r.mname) + '</div>' : "")) +
+            (c ? '<div class="mstin" title="' + esc(nmT) + '">' + esc(r.set && r.set.length > 1 ? r.set.map(function (k) { var t = I.db[mstC(k)]; return t && t.name || mstC(k); }).join(" + ") : (it && it.name || r.name || "-")) + '</div>' : (r.mname && !ed ? '<div class="mstin mstinun" title="' + esc(nmT) + '">' + esc(r.mname) + '</div>' : "")) +
             (p2.length ? '<div class="msti2" title="' + esc(nmT) + '">' + p2.join('<i class="mstdot">·</i>') + '</div>' : "") +
             (r.set && !ed ? '<div class="mstset" title="제조사 코드 하나에 우리 코드 ' + r.set.length + '개를 묶었습니다 — 같은 수량이 코드마다 재고로 잡히고, 차감은 코드마다 따로">묶음 ' + (r.setK + 1) + "/" + r.set.length + " · " + esc(r.set.join(" + ")) + "</div>" : "") +
             '</td>';
@@ -32978,8 +32986,11 @@ function dateSlots_(steps, cfg, mode) {
     var I = mstIdx(), U = mstUse(), TY = {};
     if (BV_ALL) Object.keys(BV_ALL).forEach(function (p) { (BV_ALL[p] || []).forEach(function (o) { var c = mstC(o.code); if (c && c !== mstC(p) && o.type && !TY[c]) TY[c] = String(o.type).trim(); }); });
     var L = [];
+    var B = function (r) { return r.set && r.set.length > 1; };      // f873: 묶음(붙어 있는 용기 + 라벨)은 한 줄
+    var qlB = function (i, r) { var f = function (j) { return U.rowLeft[j] == null ? mstN(RW[j].qty) : U.rowLeft[j]; }, m = f(i); if (B(r)) for (var k = 1; k < r.set.length; k++) if (RW[i + k] && RW[i + k].set === r.set) m = Math.min(m, f(i + k)); return m; };
     RW.forEach(function (r, i) {
-      var c = mstC(r.code), it = c ? I.db[c] : null, nm = c ? (it && it.name || r.name || "") : "", ty = c ? (TY[c] || (it && it.cat) || "") : "";
+      if (B(r) && r.setK) return;
+      var c = mstC(r.code), it = c ? I.db[c] : null, nm = c ? (B(r) ? r.set.map(function (k) { var t = I.db[mstC(k)]; return t && t.name || mstC(k); }).join(" + ") : (it && it.name || r.name || "")) : "", ty = c ? (TY[c] || (it && it.cat) || "") : "";
       if (!CX_DESIGN.test(ty + " " + nm + " " + (c ? "" : (r.mname || "")))) return;
       L.push({ i: i, r: r, c: c, it: it, nm: nm, ty: ty });
     });
@@ -32995,10 +33006,10 @@ function dateSlots_(steps, cfg, mode) {
         [12, 13, 40, 36, 9, 12, 16, 12, 12, 13, 11, 12, 40, 11, 9, 10, 14, 15, 11, 14, 40, 30, 16]);      // f862: 생산 예약도 · f871: 현재고 금액 / 사용 후 금액 · 묶음 합
       var byC = {};
       L.forEach(function (x) {
-        var r = x.r, P = mstPrice(r), fq = mstN(r.qty), ql = U.rowLeft[x.i] == null ? fq : U.rowLeft[x.i], dq = U.rowDsp[x.i] || 0, amt = P.v ? Math.max(0, ql) * P.v : null, amt0 = P.v ? Math.max(0, fq) * P.v : null;
+        var r = x.r, P = mstPrice(r), fq = mstN(r.qty), ql = qlB(x.i, r), dq = U.rowDsp[x.i] || 0, amt = P.v ? Math.max(0, ql) * P.v : null, amt0 = P.v ? Math.max(0, fq) * P.v : null;
         if (amt) tot += amt; if (amt0) tot0 += amt0;
         var us = x.c && I.used[x.c] ? Object.keys(I.used[x.c]).sort() : [];
-        var row = ws.addRow([x.ty || "(이름으로 추정)", x.c || "(미매칭)", x.nm, r.mname || "", r.buy || "", r.mk || "", mstWhere(r), r.base || "", fq, fq - ql - dq || null, U.rowMade[x.i] || null, U.rowResv[x.i] || null, (function () { var uu = x.c ? U.by[mstK(r.mk) + "|" + x.c] : null; return U.rowResv[x.i] && uu ? uu.list.filter(function (o) { return !o.off && o.resv > 0; }).map(function (o) { return [o.name || o.p, o.batch, mstFmt(o.resv) + "개"].filter(Boolean).join(" "); }).join(" / ") : ""; })(), ql, P.v || null, P.v ? P.src : "", amt0, amt, P.bs || null, P.bs ? Math.round(fq * P.bs) : null, P.note || "", us.join(", "), r.vendor || (x.it && x.it.vendor) || ""]);
+        var row = ws.addRow([B(r) ? "묶음(" + r.set.map(function (k) { return TY[mstC(k)] || ""; }).join(" + ") + ")" : x.ty || "(이름으로 추정)", (B(r) ? r.set.map(mstC).join(" + ") : x.c) || "(미매칭)", x.nm, r.mname || "", r.buy || "", r.mk || "", mstWhere(r), r.base || "", fq, fq - ql - dq || null, U.rowMade[x.i] || null, U.rowResv[x.i] || null, (function () { var uu = x.c ? U.by[mstK(r.mk) + "|" + x.c] : null; return U.rowResv[x.i] && uu ? uu.list.filter(function (o) { return !o.off && o.resv > 0; }).map(function (o) { return [o.name || o.p, o.batch, mstFmt(o.resv) + "개"].filter(Boolean).join(" "); }).join(" / ") : ""; })(), ql, P.v || null, P.v ? P.src : "", amt0, amt, P.bs || null, P.bs ? Math.round(fq * P.bs) : null, P.note || "", us.join(", "), r.vendor || (x.it && x.it.vendor) || ""]);
         if (P.note && !P.noteOk) row.getCell(21).font = { color: { argb: "FFD92D20" } };
         if (!x.c) row.getCell(2).font = { color: { argb: "FFD92D20" } };
         if (ql < 0) row.getCell(14).font = { color: { argb: "FFD92D20" }, bold: true };
