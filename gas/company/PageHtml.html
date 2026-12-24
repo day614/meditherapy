@@ -16512,7 +16512,8 @@ function dateSlots_(steps, cfg, mode) {
   function poPendOpen() {
     var old = $("popend"); if (old) old.remove();
     var ov = document.createElement("div"); ov.className = "nsov"; ov.id = "popend";
-    var rowsOf = function (p) { return (p.rows || []).map(function (x) { return (x.expect && x.expect.name || "") + (x.expect && x.expect.batch ? " " + x.expect.batch : ""); }); };
+    var rowsOf = function (p) { return (p.rows || []).map(function (x) { var r0 = rowById(x.id), q = r0 && r0.qty != null && r0.qty !== "" ? r0.qty : (x.expect && x.expect.qty);      // f858: 발주 수량도
+      return (x.expect && x.expect.name || "") + (x.expect && x.expect.batch ? " " + x.expect.batch : "") + (q != null && q !== "" ? " · " + commaNum(q) + "개" : ""); }); };
     ov.innerHTML = '<div class="nsbox" role="dialog" aria-label="상신 대기" style="width:760px;max-width:calc(100vw - 32px);box-sizing:border-box"><h3>상신 대기 <small style="font-weight:400;color:var(--ink-3)">품의서를 내려받은 품의 — 아마란스에 올린 뒤 결재문서번호를 넣고 [상신 완료]</small></h3>' +
       (PO_PEND.length ? PO_PEND.map(function (p) {
         var L = rowsOf(p), stt = poPendState(p), warn = [];
