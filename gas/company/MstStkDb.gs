@@ -148,7 +148,7 @@ function mstStkDel_(p) {
 function mstStkBase_(mk, loc, base) {
   var lock = LockService.getScriptLock(); waitLock_(lock);
   try {
-    var got = sbFetch_('patch', '/rest/v1/rb_mst_stk?dead=eq.false&mk=eq.' + encodeURIComponent(mk) + '&loc=eq.' + encodeURIComponent(loc), { base: base }, { Prefer: 'return=representation' }) || [];
+    var got = sbFetch_('patch', '/rest/v1/rb_mst_stk?dead=eq.false' + (mk === '*' ? '' : '&mk=eq.' + encodeURIComponent(mk) + '&loc=eq.' + encodeURIComponent(loc)), { base: base }, { Prefer: 'return=representation' }) || [];      // mk '*' = 전체(관리자 진단)
     if (!got.length) throw new Error('바꿀 재고 줄을 찾지 못했습니다(' + mk + ' · ' + loc + ').');
     var ver = new Date().toISOString();
     sbFetch_('post', '/rest/v1/rb_conf?on_conflict=k', [{ k: 'mstStkVer', v: { at: ver }, at: ver }], { Prefer: 'resolution=merge-duplicates,return=minimal' });

@@ -31807,21 +31807,21 @@ function dateSlots_(steps, cfg, mode) {
     vevLib(function () {
       var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("디자인 자재 재고"), tot = 0;
       hd(ws, "디자인 연결 자재 재고 — 올린 재고파일 " + Object.keys(files).length + "개 전체 · " + L.length + "줄 · " + todayIso(),
-        ["구분", "품목코드", "품목명", "제조사 품목명", "턴키/사급", "제조사", "보관처", "재고 기준일", "재고파일 수량", "발주 몫(사용 · 예약)", "남은 수량", "단가", "단가 출처", "재고금액(남은)", "쓰는 제품", "매입처"],
-        [12, 13, 40, 36, 9, 12, 16, 12, 12, 13, 11, 9, 9, 14, 30, 16]);
+        ["구분", "품목코드", "품목명", "제조사 품목명", "턴키/사급", "제조사", "보관처", "재고 기준일", "재고파일 수량", "발주 몫(합계)", "└ 생산에 씀", "└ 생산 예약", "생산 예약 발주", "남은 수량", "단가", "단가 출처", "재고금액(남은)", "쓰는 제품", "매입처"],
+        [12, 13, 40, 36, 9, 12, 16, 12, 12, 13, 11, 12, 40, 11, 9, 9, 14, 30, 16]);      // f862: 생산 예약도
       var byC = {};
       L.forEach(function (x) {
         var r = x.r, P = mstPrice(r), fq = mstN(r.qty), ql = U.rowLeft[x.i] == null ? fq : U.rowLeft[x.i], dq = U.rowDsp[x.i] || 0, amt = P.v ? Math.max(0, ql) * P.v : null;
         if (amt) tot += amt;
         var us = x.c && I.used[x.c] ? Object.keys(I.used[x.c]).sort() : [];
-        var row = ws.addRow([x.ty || "(이름으로 추정)", x.c || "(미매칭)", x.nm, r.mname || "", r.buy || "", r.mk || "", mstWhere(r), r.base || "", fq, fq - ql - dq || null, ql, P.v || null, P.v ? P.src : "", amt, us.join(", "), r.vendor || (x.it && x.it.vendor) || ""]);
+        var row = ws.addRow([x.ty || "(이름으로 추정)", x.c || "(미매칭)", x.nm, r.mname || "", r.buy || "", r.mk || "", mstWhere(r), r.base || "", fq, fq - ql - dq || null, U.rowMade[x.i] || null, U.rowResv[x.i] || null, (function () { var uu = x.c ? U.by[mstK(r.mk) + "|" + x.c] : null; return U.rowResv[x.i] && uu ? uu.list.filter(function (o) { return !o.off && o.resv > 0; }).map(function (o) { return [o.name || o.p, o.batch, mstFmt(o.resv) + "개"].filter(Boolean).join(" "); }).join(" / ") : ""; })(), ql, P.v || null, P.v ? P.src : "", amt, us.join(", "), r.vendor || (x.it && x.it.vendor) || ""]);
         if (!x.c) row.getCell(2).font = { color: { argb: "FFD92D20" } };
-        if (ql < 0) row.getCell(11).font = { color: { argb: "FFD92D20" }, bold: true };
+        if (ql < 0) row.getCell(14).font = { color: { argb: "FFD92D20" }, bold: true };
         var k = x.c || ("(미매칭) " + (r.mname || "")), g = byC[k] = byC[k] || { c: x.c, nm: x.nm || r.mname || "", ty: x.ty, fq: 0, ql: 0, amt: 0, at: {} };
         g.fq += fq; g.ql += ql; g.amt += amt || 0; g.at[r.mk + (mstLocTxt(r) ? " · " + r.loc : "")] = (g.at[r.mk + (mstLocTxt(r) ? " · " + r.loc : "")] || 0) + ql;
       });
-      var sm = ws.addRow(["합계"]); sm.font = { bold: true }; sm.getCell("N").value = Math.round(tot);
-      nf(ws, ["I", "J", "K", "L", "N"]);
+      var sm = ws.addRow(["합계"]); sm.font = { bold: true }; sm.getCell("Q").value = Math.round(tot);
+      nf(ws, ["I", "J", "K", "L", "N", "O", "Q"]);
       var w2 = wb.addWorksheet("자재코드별 합계");
       hd(w2, "디자인 연결 자재 — 자재코드별 합계(여러 제조사 · 보관처 합침)", ["구분", "품목코드", "품목명", "재고파일 수량", "남은 수량", "재고금액(남은)", "어디에 얼마(남은)"], [12, 13, 44, 13, 12, 15, 60]);
       Object.keys(byC).sort().forEach(function (k) { var g = byC[k]; w2.addRow([g.ty || "", g.c || "(미매칭)", g.nm, g.fq, g.ql, Math.round(g.amt) || null, Object.keys(g.at).map(function (a) { return a + " " + Math.round(g.at[a]).toLocaleString(); }).join(" / ")]); });

@@ -191,7 +191,7 @@ function apiMstBase(p) {
   var lock = LockService.getScriptLock(); waitLock_(lock);
   try {
     var sh = mstSheet_(), d = mstRead_();
-    d.rows.forEach(function (o) { if (mstK_(o.mk) === mstK_(mk) && String(o.loc).trim() === loc) sh.getRange(o.row, 3).setNumberFormat('@').setValue(base); });
+    d.rows.forEach(function (o) { if (mk === '*' || (mstK_(o.mk) === mstK_(mk) && String(o.loc).trim() === loc)) sh.getRange(o.row, 3).setNumberFormat('@').setValue(base); });
     try { if (typeof appendHist_ === 'function') appendHist_([{ kind: '설정', item: '부자재 재고 기준일', after: mk + ' · ' + loc + ' · ' + (base || '없음'), where: '부자재 재고' }], 'h'); } catch (eH) { /* 넘어간다 */ }
     return mstDone_();
   } finally { lock.releaseLock(); }
