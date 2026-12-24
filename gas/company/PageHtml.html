@@ -33355,6 +33355,14 @@ function dateSlots_(steps, cfg, mode) {
     U.rows.forEach(function (o) { if (o.how !== "pick") { o.code0 = o.code; o.how0 = o.how; } });      // f762: [되돌리기] — 직접 고르기 전(자동 매칭 · 미매칭)으로
   }
   var MST_HOW = { db: ["매칭 DB", "mstok"], same: ["같은 코드", "mstok"], ab: ["약호", "mstok"], pick: ["직접 고름", "mstnew"], "": ["미매칭", "mstwarn"] };
+  /** f853: 재고파일 올리기 — 품목 찾기(띄어 쓴 낱말이 모두 들어간 줄만) */
+  function mstUqHit(qt, q) { var ws = String(q || "").toLowerCase().split(/\s+/).filter(Boolean); return ws.every(function (w) { return qt.indexOf(w) > -1; }); }
+  document.addEventListener("input", function (e) {
+    var t = e.target; if (!t || t.id !== "mstu-q" || !MST.up) return;
+    MST.up.q = t.value; var n = 0;
+    Array.prototype.forEach.call(document.querySelectorAll("#mstUp tr[data-mstuq]"), function (tr) { var h = mstUqHit(tr.getAttribute("data-mstuq"), t.value); tr.style.display = h ? "" : "none"; if (h) n++; });
+    var c = $("mstu-qn"); if (c) c.textContent = t.value.trim() ? n + "줄" : "";
+  });
   function mstUpDraw() {
     var U = MST.up, ov = $("mstUp");
     if (!U) { if (ov) ov.remove(); return; }
@@ -33365,14 +33373,15 @@ function dateSlots_(steps, cfg, mode) {
     var tr = U.rows.map(function (o, i) {
       if (U.onlyUn && o.code && !o._keep) return "";      // f764: 미매칭만 보기(방금 고른 줄은 다시 그릴 때까지 남김)
       var cs = mstCodes(o.code), it = cs.length && cs.every(function (c) { return I.db[c]; }) ? I.db[cs[0]] : null, H = MST_HOW[o.how || ""] || MST_HOW[""];
-      return '<tr' + (o.code ? "" : ' class="mstun"') + '><td><span class="mstbuy ' + (o.buy === "사급" ? "s" : o.buy === "턴키" ? "t" : "") + '">' + esc(o.buy || "-") + '</span></td><td class="mstsub">' + esc(String(o.mc).charAt(0) === "@" ? "" : o.mc) + (o.ab ? "<div>" + esc(o.ab) + "</div>" : "") + '</td><td>' + (it ? esc(cs.map(function (c) { return I.db[c].name; }).join(" + ")) : '<span class="mstsub" title="제조사 파일에 적힌 이름(시트에만 저장)">제조사 표기: ' + esc(o.name) + "</span>") + '</td><td class="num">' + mstFmt(o.qty) + '</td><td>' + esc(o.vendor) + '</td><td class="num">' + (o.price ? mstFmt(o.price) : "") + '</td><td>' + esc(o.inAt) + '</td>' +
+      var qt = [o.mc, o.ab, o.name, o.mname, o.vendor, o.code, it && it.name].filter(Boolean).join(" ").toLowerCase();      // f853: 품목 찾기
+      return '<tr data-mstuq="' + esc(qt) + '"' + (mstUqHit(qt, U.q) ? "" : ' style="display:none"') + (o.code ? "" : ' class="mstun"') + '><td><span class="mstbuy ' + (o.buy === "사급" ? "s" : o.buy === "턴키" ? "t" : "") + '">' + esc(o.buy || "-") + '</span></td><td class="mstsub">' + esc(String(o.mc).charAt(0) === "@" ? "" : o.mc) + (o.ab ? "<div>" + esc(o.ab) + "</div>" : "") + '</td><td>' + (it ? esc(cs.map(function (c) { return I.db[c].name; }).join(" + ")) : '<span class="mstsub" title="제조사 파일에 적힌 이름(시트에만 저장)">제조사 표기: ' + esc(o.name) + "</span>") + '</td><td class="num">' + mstFmt(o.qty) + '</td><td>' + esc(o.vendor) + '</td><td class="num">' + (o.price ? mstFmt(o.price) : "") + '</td><td>' + esc(o.inAt) + '</td>' +
         '<td class="mstup-pk"><div class="mstrow"><input data-mstfind="1" autocomplete="off" data-mstui="' + i + '" value="' + esc(o.code || "") + '" placeholder="품목코드 · 이름 찾기"><span class="' + H[1] + '">' + H[0] + "</span>" + "" + "</div>" +
         (it ? mstUpSetHtml(o, i, cs) : (o.code ? '<div class="mstwarn">품목 DB 에 없음</div>' : (mstSuggest(o, 3).length ? '<div class="mstsub">비슷한 이름 — 누르면 연결</div>' : "") + mstSuggest(o, 3).map(function (x) { return mstSgBtn(x, o.vendor, 'data-mstus="' + i + '" data-c="' + esc(x.c) + '"'); }).join("") + mstRegHtml(o, i))) + "</td></tr>";
     }).join("");
     ov.innerHTML = '<div class="mstbox"><div class="msthd"><b>재고파일 올리기</b>' + (U.qn > 1 ? ' <span class="mstqn">파일 ' + U.qi + " / " + U.qn + "</span>" : "") + ' <span class="mstsub">' + esc(U.fname) + '</span><button type="button" class="linkbtn" data-mstux="1">닫기</button></div>' +
       '<div class="mstform"><label>제조사<input id="mstu-mk" list="mst-mkdl" value="' + esc(U.mk) + '" placeholder="제조사 고르기"></label><label class="w">보관처<input id="mstu-loc" value="' + esc(U.loc) + '"></label><label>재고 기준일<input id="mstu-base" value="' + esc(U.base) + '" placeholder="yyyy-mm-dd"></label></div>' +
       '<datalist id="mst-mkdl">' + mstMkList().map(function (k) { return '<option value="' + esc(k) + '">'; }).join("") + "</datalist>" +
-      '<div class="mstupbar"><label><input type="checkbox" id="mstu-only"' + (U.onlyUn ? " checked" : "") + '> 미매칭만 보기</label>' +
+      '<div class="mstupbar"><input id="mstu-q" autocomplete="off" value="' + esc(U.q || "") + '" placeholder="품목 찾기 — 이름 · 제조사 코드 · 품목코드 · 매입처 (띄어 쓰면 모두 포함)" style="width:340px;margin-right:10px"><label><input type="checkbox" id="mstu-only"' + (U.onlyUn ? " checked" : "") + '> 미매칭만 보기</label><span id="mstu-qn" class="mstsub" style="margin-right:8px"></span>' +
       '<button type="button" data-mstudraft="1"' + (mstUpUnsaved() ? "" : " disabled") + ' title="지금까지 고른 매칭만 매칭 DB(시트)에 저장합니다. 재고는 저장하지 않습니다. 같은 파일을 다시 올리면 고른 매칭이 자동으로 들어갑니다.">중간 저장 (매칭만' + (mstUpUnsaved() ? " " + mstUpUnsaved() + "개" : "") + ')</button>' +
       (U.draftAt ? '<span class="mstsub">중간 저장 ' + esc(U.draftAt) + "</span>" : "") + "</div>" +
       '<div class="mstsum">' + U.rows.length + "줄" + (U.zero ? ' <span class="mstsub">(수량 0 인 ' + U.zero + "줄은 뺌)</span>" : "") + " · 자동 매칭 " + cnt.ok + " · 직접 고름 " + cnt.pick + (cnt.un ? ' · <span class="mstwarn">미매칭 ' + cnt.un + "</span>" : "") +
