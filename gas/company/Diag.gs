@@ -267,6 +267,10 @@ function diagRoute_(e) {
     // 반쯤 들어간 품목 BOM 줄 지우기(Migrate.gs) — 미리보기 → 1회용 적용 주소
     return diagApplyRoute_(e, 'bomdrop', function (apply) { return bomDropPartial_(e.parameter.code, apply); });
   }
+  if (e && e.parameter && e.parameter.diag === 'mstbase' && typeof apiMstBase === 'function') {      // f860: 재고 기준일 고치기(관리자)
+    var mb; try { requireAdmin_(); var r0 = apiMstBase({ mk: e.parameter.mk, loc: e.parameter.loc, base: e.parameter.base }); mb = { ok: 1, rows: (r0.rows || []).filter(function (o) { return o.mk === e.parameter.mk; }).map(function (o) { return [o.loc, o.base, o.code, o.qty]; }) }; } catch (err) { mb = { 오류: err.message }; }
+    return ContentService.createTextOutput(JSON.stringify(mb, null, 1)).setMimeType(ContentService.MimeType.TEXT);
+  }
   if (e && e.parameter && e.parameter.diag === 'gwpsplit' && typeof gwpResplit_ === 'function') {      // f852: GWP 요청 사양을 안마다 나눠 다시(apply=1 이면 적용)
     var gx; try { requireAdmin_(); gx = gwpResplit_(e.parameter.apply === '1', e.parameter.id || ''); } catch (err) { gx = { 오류: err.message }; }
     return ContentService.createTextOutput(JSON.stringify(gx, null, 1)).setMimeType(ContentService.MimeType.TEXT);

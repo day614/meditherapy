@@ -180,6 +180,22 @@ function apiMstMap(p) {
     return mstDone_();
   } finally { lock.releaseLock(); }
 }
+/** f860(담당자: 재고 기준이 12/17 인데 — 기준일 없이 올린 재고는 올린 날(12/23)로 계산돼 그 사이 입고가 어긋났다): 한 제조사 · 보관처 재고의 기준일 고치기. p = { mk, loc, base: 'yyyy-mm-dd' } */
+function apiMstBase(p) {
+  requireEditor_();
+  p = p || {};
+  var mk = String(p.mk || '').trim(), loc = String(p.loc || '').trim(), base = String(p.base || '').trim();
+  if (!mk) throw new Error('제조사가 없습니다.');
+  if (base && !/^\d{4}-\d{2}-\d{2}$/.test(base)) throw new Error('기준일은 yyyy-mm-dd 로 적어 주세요.');
+  if (typeof mstStkOn_ === 'function' && mstStkOn_()) return mstStkBase_(mk, loc, base);
+  var lock = LockService.getScriptLock(); waitLock_(lock);
+  try {
+    var sh = mstSheet_(), d = mstRead_();
+    d.rows.forEach(function (o) { if (mstK_(o.mk) === mstK_(mk) && String(o.loc).trim() === loc) sh.getRange(o.row, 3).setNumberFormat('@').setValue(base); });
+    try { if (typeof appendHist_ === 'function') appendHist_([{ kind: '설정', item: '부자재 재고 기준일', after: mk + ' · ' + loc + ' · ' + (base || '없음'), where: '부자재 재고' }], 'h'); } catch (eH) { /* 넘어간다 */ }
+    return mstDone_();
+  } finally { lock.releaseLock(); }
+}
 /** 한 제조사 · 보관처 재고 지우기 */
 function apiMstDel(p) {
   requireEditor_();

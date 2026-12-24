@@ -144,6 +144,18 @@ function mstStkDel_(p) {
     return mstStkAfter_(res, null);
   } finally { lock.releaseLock(); }
 }
+/** f860 기준일 고치기 — Supabase 원본 줄의 base 를 바꾸고 판(mstStkVer)을 올려 캐시를 새로 */
+function mstStkBase_(mk, loc, base) {
+  var lock = LockService.getScriptLock(); waitLock_(lock);
+  try {
+    var got = sbFetch_('patch', '/rest/v1/rb_mst_stk?dead=eq.false&mk=eq.' + encodeURIComponent(mk) + '&loc=eq.' + encodeURIComponent(loc), { base: base }, { Prefer: 'return=representation' }) || [];
+    if (!got.length) throw new Error('바꿀 재고 줄을 찾지 못했습니다(' + mk + ' · ' + loc + ').');
+    var ver = new Date().toISOString();
+    sbFetch_('post', '/rest/v1/rb_conf?on_conflict=k', [{ k: 'mstStkVer', v: { at: ver }, at: ver }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+    try { if (typeof appendHist_ === 'function') appendHist_([{ kind: '설정', item: '부자재 재고 기준일', after: mk + ' · ' + loc + ' · ' + (base || '없음') + ' · ' + got.length + '줄', where: '부자재 재고' }], 'h'); } catch (eH) { /* 넘어간다 */ }
+    return mstStkAfter_({ ver: ver }, null);
+  } finally { lock.releaseLock(); }
+}
 /** f816 고른 줄 지우기(줄키) */
 function mstStkRowDel_(L) {
   var keys = L.map(function (o) { return String(o.k || ''); });

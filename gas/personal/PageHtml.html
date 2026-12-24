@@ -31496,7 +31496,7 @@ function dateSlots_(steps, cfg, mode) {
     }).join("");
     var tot = sum.턴키 + sum.사급 + sum.기타;
     var files = {}; rows.forEach(function (r) { var k = r.mk + "\u0001" + r.loc; var f = files[k] = files[k] || { mk: r.mk, loc: r.loc, base: r.base, by: r.by, at: r.at, n: 0, un: 0 }; f.n++; if (!r.code) f.un++; });
-    var fH = Object.keys(files).sort().map(function (k) { var f = files[k]; return '<span class="mstfile"><b>' + esc(f.mk) + "</b>" + (f.loc === "(보관처 없음)" ? "" : " · " + esc(f.loc)) + (f.base ? " · 기준 " + esc(f.base) : "") + " · " + f.n + "줄" + (f.un ? ' · <span class="mstwarn">미매칭 ' + f.un + "</span>" : "") + ' <span class="mstsub">' + esc(f.by + " " + f.at) + '</span> <button type="button" class="linkbtn danger" data-mstdel="' + esc(k) + '" title="이 재고파일(제조사 · 보관처) 재고를 지웁니다">✕</button></span>'; }).join("");
+    var fH = Object.keys(files).sort().map(function (k) { var f = files[k]; return '<span class="mstfile"><b>' + esc(f.mk) + "</b>" + (f.loc === "(보관처 없음)" ? "" : " · " + esc(f.loc)) + (f.base ? " · 기준 " + esc(f.base) : "") + " · " + f.n + "줄" + (f.un ? ' · <span class="mstwarn">미매칭 ' + f.un + "</span>" : "") + ' <span class="mstsub">' + esc(f.by + " " + f.at) + '</span> <button type="button" class="linkbtn" data-mstbase="' + esc(k) + '" data-cur="' + esc(f.base || "") + '" title="이 재고파일의 재고 기준일(재고를 센 날) 고치기 — 기준일 전 입고는 이미 재고에서 빠진 것으로, 뒤 입고만 재고에서 뺍니다">' + (f.base ? "기준일 ✎" : '<span class="mstwarn">기준일 없음 ✎</span>') + '</button> <button type="button" class="linkbtn danger" data-mstdel="' + esc(k) + '" title="이 재고파일(제조사 · 보관처) 재고를 지웁니다">✕</button></span>'; }).join("");
     var opt = function (o, cur, all) { return '<option value="">' + all + "</option>" + Object.keys(o).sort().map(function (k) { return '<option' + (k === cur ? " selected" : "") + ' value="' + esc(k) + '">' + esc(k) + "</option>"; }).join(""); };
     var w0 = box.querySelector(".mstwrap"), sY = box.scrollTop, sX = w0 ? w0.scrollLeft : 0, sWY = w0 ? w0.scrollTop : 0;      // f768: 다시 그려도 보던 자리 그대로
     var dN = (MST.dsp || []).filter(function (d0) { return d0.state !== "취소"; }).length;
@@ -32049,6 +32049,14 @@ function dateSlots_(steps, cfg, mode) {
     if (b.dataset.mstuse != null) { var ui = Number(b.dataset.mstuse); MST.useOpen = MST.useOpen === ui ? null : ui; mstDraw(); return; }
     if (b.dataset.mstord) { mstGoOrder(b.dataset.mstord); return; }
     if (b.dataset.msted != null) { MST.ed = { i: Number(b.dataset.msted) }; mstDraw(); return; }
+    if (b.dataset.mstbase) {      // f860
+      var pb = b.dataset.mstbase.split("\u0001"), nb = prompt(pb[0] + " · " + pb[1] + " 재고 기준일(재고를 센 날, yyyy-mm-dd)", b.dataset.cur || ""); if (nb == null) return;
+      nb = String(nb).trim().replace(/\./g, "-").replace(/^(\d{2})-/, "20$1-"); if (nb && !/^\d{4}-\d{2}-\d{2}$/.test(nb)) { alert("yyyy-mm-dd 로 적어 주세요 (예: 2026-12-17)"); return; }
+      busy(true);
+      gsr().withSuccessHandler(function (r) { busy(false); MST.d = r; mstMemPut(r); mstIdx.v = null; mstUse.v = null; mstDraw(); toast(pb[0] + " 재고 기준일을 " + (nb || "없음") + " 으로 바꿨습니다"); })
+        .withFailureHandler(function (er) { busy(false); alert("기준일을 바꾸지 못했습니다: " + (er && er.message || er)); }).apiMstBase({ mk: pb[0], loc: pb[1], base: nb });
+      return;
+    }
     if (b.dataset.mstdel) {
       var p = b.dataset.mstdel.split("\u0001"); if (!confirm(p[0] + " · " + p[1] + " 재고를 지울까요?\n(매칭 DB 는 그대로 남습니다)")) return;
       busy(true);
