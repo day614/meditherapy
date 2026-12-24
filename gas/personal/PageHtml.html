@@ -31007,9 +31007,9 @@ function dateSlots_(steps, cfg, mode) {
       var bs = r.set.reduce(function (a, k) { return a + I.price[mstC(k)].v; }, 0), fp = mstN(r.setP);
       var parts = r.set.map(function (k) { return mstC(k) + " " + mstFmt(I.price[mstC(k)].v); }).join(" + ");
       if (r.setK) return { v: 0, src: "묶음", note: "단가 · 금액은 묶음 첫 줄 " + mstC(r.set[0]) + " 에 합쳐 있음", noteOk: true };
-      if (!(fp > 0)) return { v: bs, src: "BOM 합(묶음)", tip: "묶음 단가 = BOM " + parts + " = " + mstFmt(bs) + " · 제조사 단가 없음", note: "묶음 = " + parts, noteS: "묶음 BOM 합", noteOk: true };
+      if (!(fp > 0)) return { v: bs, bs: bs, src: "BOM 합(묶음)", tip: "묶음 단가 = BOM " + parts + " = " + mstFmt(bs) + " · 제조사 단가 없음", note: "묶음 = " + parts, noteS: "묶음 BOM 합", noteOk: true };
       var ok = Math.abs(fp - bs) < Math.max(1, bs * 0.01);
-      return { v: fp, src: "제조사(묶음)", tip: "묶음 단가 = 제조사 단가 " + mstFmt(fp) + " · BOM 합 " + parts + " = " + mstFmt(bs), note: "제조사 @" + mstFmt(fp) + (ok ? " = " : " ≠ ") + "BOM 합 @" + mstFmt(bs) + " (" + parts + ")", noteS: (ok ? "= BOM 합" : "≠ BOM 합 @" + mstFmt(bs)), noteOk: ok };      // f875: 화면엔 짧게(자세한 건 마우스)      // f874: 비교 문구에 제조사 단가를 같이
+      return { v: fp, bs: bs, src: "제조사(묶음)", tip: "묶음 단가 = 제조사 단가 " + mstFmt(fp) + " · BOM 합 " + parts + " = " + mstFmt(bs), note: "제조사 @" + mstFmt(fp) + (ok ? " = " : " ≠ ") + "BOM 합 @" + mstFmt(bs) + " (" + parts + ")", noteS: (ok ? "= BOM 합" : "≠ BOM 합 @" + mstFmt(bs)), noteOk: ok };      // f875: 화면엔 짧게(자세한 건 마우스)      // f874: 비교 문구에 제조사 단가를 같이
     }
     if (r.setNoP) return { v: 0, src: "묶음 첫 줄" };
     if (mstN(r.price) > 0) return { v: mstN(r.price), src: "파일" };
@@ -31826,7 +31826,7 @@ function dateSlots_(steps, cfg, mode) {
     vevLib(function () {
       var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("디자인 자재 재고"), tot = 0, tot0 = 0;
       hd(ws, "디자인 연결 자재 재고 — 올린 재고파일 " + Object.keys(files).length + "개 전체 · " + L.length + "줄 · " + todayIso(),
-        ["구분", "품목코드", "품목명", "제조사 품목명", "턴키/사급", "제조사", "보관처", "재고 기준일", "재고파일 수량", "발주 몫(합계)", "└ 생산에 씀", "└ 생산 예약", "생산 예약 발주", "남은 수량", "단가", "단가 출처", "현재고 금액", "사용 후 금액(남은)", "묶음 합 단가", "묶음 금액", "제조사 단가 비교", "쓰는 제품", "매입처"],
+        ["구분", "품목코드", "품목명", "제조사 품목명", "턴키/사급", "제조사", "보관처", "재고 기준일", "재고파일 수량", "발주 몫(합계)", "└ 생산에 씀", "└ 생산 예약", "생산 예약 발주", "남은 수량", "단가", "단가 출처", "현재고 금액", "사용 후 금액(남은)", "묶음 BOM 합 단가", "묶음 BOM 합 금액", "제조사 단가 비교", "쓰는 제품", "매입처"],
         [12, 13, 40, 36, 9, 12, 16, 12, 12, 13, 11, 12, 40, 11, 9, 10, 14, 15, 11, 14, 40, 30, 16]);      // f862: 생산 예약도 · f871: 현재고 금액 / 사용 후 금액 · 묶음 합
       var byC = {};
       L.forEach(function (x) {
