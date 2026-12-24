@@ -267,6 +267,14 @@ function diagRoute_(e) {
     // 반쯤 들어간 품목 BOM 줄 지우기(Migrate.gs) — 미리보기 → 1회용 적용 주소
     return diagApplyRoute_(e, 'bomdrop', function (apply) { return bomDropPartial_(e.parameter.code, apply); });
   }
+  if (e && e.parameter && e.parameter.diag === 'mstfiles' && typeof apiMstDel === 'function') {      // f867: 올린 재고파일 목록(제조사 · 보관처 · 올린 때 · 줄 수) · del=1&mk=&loc= 이면 그 파일 지우기(관리자)
+    var mf; try { requireAdmin_(); var d0 = (typeof mstStkOn_ === 'function' && mstStkOn_()) ? mstStkGet_(true) : mstOut_(mstRead_());
+      if (e.parameter.del === '1') d0 = apiMstDel({ mk: e.parameter.mk, loc: e.parameter.loc });
+      var F = {}; (d0.rows || []).forEach(function (o) { var k = o.mk + ' | ' + o.loc; var f = F[k] = F[k] || { n: 0, m: 0, at: {}, by: o.by }; f.n++; if (o.code) f.m++; f.at[o.at] = 1; });
+      mf = { ok: 1, files: Object.keys(F).sort().map(function (k) { return [k, F[k].n + '줄', '매칭 ' + F[k].m, Object.keys(F[k].at).join(','), F[k].by]; }) };
+    } catch (err) { mf = { 오류: err.message }; }
+    return ContentService.createTextOutput(JSON.stringify(mf, null, 1)).setMimeType(ContentService.MimeType.TEXT);
+  }
   if (e && e.parameter && e.parameter.diag === 'mstbase' && typeof apiMstBase === 'function') {      // f860: 재고 기준일 고치기(관리자)
     var mb; try { requireAdmin_(); var r0 = apiMstBase({ mk: e.parameter.mk, loc: e.parameter.loc, base: e.parameter.base }); mb = { ok: 1, rows: (r0.rows || []).filter(function (o) { return o.mk === e.parameter.mk; }).map(function (o) { return [o.loc, o.base, o.code, o.qty]; }) }; } catch (err) { mb = { 오류: err.message }; }
     return ContentService.createTextOutput(JSON.stringify(mb, null, 1)).setMimeType(ContentService.MimeType.TEXT);
