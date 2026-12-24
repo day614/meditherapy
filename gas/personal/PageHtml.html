@@ -32352,6 +32352,9 @@ function dateSlots_(steps, cfg, mode) {
     if (b.dataset.mstusave) {
       var U = MST.up; U.mk = $("mstu-mk").value.trim(); U.loc = $("mstu-loc").value.trim(); U.base = $("mstu-base").value.trim();
       if (!U.mk) { alert("제조사를 적어 주세요."); $("mstu-mk").focus(); return; }
+      if (!U.loc || U.loc === "(보관처 없음)") { alert("보관처를 적어 주세요.\n(같은 제조사 · 같은 보관처로 올려야 예전 파일을 덮어씁니다 — 비우면 따로 쌓여 재고가 두 번 잡힙니다)"); $("mstu-loc").focus(); return; }      // f868
+      var oth = ((MST.d && MST.d.rows) || []).filter(function (o) { return mstK(o.mk) === mstK(U.mk) && String(o.loc).trim() !== U.loc; }).map(function (o) { return o.loc; }).filter(function (v, i, A) { return A.indexOf(v) === i; });
+      if (oth.length && !confirm(U.mk + " 재고파일이 이미 다른 보관처로 올라가 있습니다: " + oth.join(", ") + "\n\n이번 파일은 보관처 '" + U.loc + "' 로 따로 쌓입니다(같은 재고면 두 번 잡힘).\n정말 다른 창고 재고면 [확인], 같은 재고면 [취소] 하고 보관처를 위 이름과 똑같이 맞춰 주세요.")) { $("mstu-loc").focus(); return; }
       var un = U.rows.filter(function (o) { return !o.code; }).length;
       if (un && !confirm("미매칭 " + un + "줄이 있습니다. 그대로 저장할까요?\n(나중에 재고 표에서 [코드 연결])")) return;
       var maps = U.rows.filter(function (o) { return o.mc && o.how === "pick" || (o.mc && o.how === "ab"); }).map(function (o) { return { mc: o.mc, code: o.code, name: o.name }; });
