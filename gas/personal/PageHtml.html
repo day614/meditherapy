@@ -32297,6 +32297,9 @@ function dateSlots_(steps, cfg, mode) {
     v = String(v || "").trim(); var c = v ? mstCodeOk(v) : "";
     if (v && !c) { toast("품목 DB 에 없는 코드입니다: " + v); return false; }
     o.code = c; o.how = c ? (c === o.db ? "db" : "pick") : (o.db ? "pick" : ""); o._keep = 1;
+    // f856(담당자: 콜마 재고 올렸는데 매칭이 저장 안 된 것 같다 — 같은 제조사 코드가 여러 줄(입고일 · 매입처 다름)인데 한 줄만 고르면 나머지는 미매칭으로 저장됐다): 같은 제조사 코드의 아직 안 고른 줄도 같이
+    var mc0 = String(o.mc || "").trim();
+    if (c && mc0 && mc0.charAt(0) !== "@") MST.up.rows.forEach(function (x) { if (x !== o && String(x.mc || "").trim() === mc0 && (!x.code || x.how !== "pick")) { x.code = c; x.how = c === x.db ? "db" : "pick"; x._keep = 1; } });
     mstUpDraw(); return true;
   }
   document.addEventListener("click", function (e) {
