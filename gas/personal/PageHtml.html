@@ -31002,9 +31002,10 @@ function dateSlots_(steps, cfg, mode) {
   function mstCodes(v) { var seen = {}; return String(v == null ? "" : v).split("+").map(mstC).filter(function (c) { if (!c || seen[c]) return false; seen[c] = 1; return true; }); }
   /** 보여 줄 단가: 파일 단가 → BOM 단가 → 품목 DB 단가 */
   function mstPrice(r) {
+    var I = mstIdx(), c = mstC(r.code);
+    if (r.set && r.set.length > 1 && r.set.every(function (k) { return I.price[mstC(k)]; })) return { v: I.price[c].v, src: "BOM", p: I.price[c].p };      // f865: 묶음 줄은 자재마다 BOM 단가(파일 단가는 묶음 전체라 두 번 세지 않게)
     if (r.setNoP) return { v: 0, src: "묶음 첫 줄" };
     if (mstN(r.price) > 0) return { v: mstN(r.price), src: "파일" };
-    var I = mstIdx(), c = mstC(r.code);
     if (c && I.price[c]) return { v: I.price[c].v, src: "BOM", p: I.price[c].p };
     if (c && I.db[c] && mstN(I.db[c].price) > 0) return { v: mstN(I.db[c].price), src: "품목 DB" };
     return { v: 0, src: "" };
