@@ -32969,7 +32969,7 @@ function dateSlots_(steps, cfg, mode) {
       var o = R.a[it.no] || {}, p = vevPts(it, o.a);
       if (p === null) { miss.push(it); if (it.req) reqNa.push(it); return; }
       if (it.req && p === 0) reqMiss.push(it);
-      else if (p <= 1) low.push({ it: it, p: p });
+      else if (p <= 1 && !it.staff) low.push({ it: it, p: p });      // f883: 담당자 평가는 1. 종합 평가에 따로
       if (p === 2) top.push(it);
     });
     var staffLeft = vevStaffLeft(R).map(function (no) { return M[no]; });
@@ -32980,6 +32980,12 @@ function dateSlots_(steps, cfg, mode) {
       L.push("- 미응답 " + miss.length + "문항(No " + miss.map(function (it) { return it.no; }).join(", ") + ") — 회신 · 확인 뒤 등급 확정 필요. 응답 문항 기준 득점률 " + (mx ? Math.round(got / mx * 100) : 0) + "%" + (gradeBy && !c.reqMiss ? "(지금 점수만으로는 " + gradeBy + " 등급 구간)" : "") + ".");
     }
     if (staffLeft.length) L.push("- 담당자 평가 미입력: " + staffLeft.map(function (it) { return "No " + it.no + " " + cut(it.q, 24); }).join(" / ") + ".");
+    // f883(담당자: 초안에 담당자 평가 항목(비딩 단가 · 납기 확답 · 회신 속도)도 나와야지): 구매팀이 직접 매긴 항목 — 답 · 점수 · 메모
+    var staffDone = b.items.filter(function (it) { return it.staff && vevPts(it, (R.a[it.no] || {}).a) !== null; });
+    if (staffDone.length) {
+      L.push("- 담당자 평가(구매팀 거래 경험 기준):");
+      staffDone.forEach(function (it) { var p = vevPts(it, (R.a[it.no] || {}).a); L.push("  · [" + String(it.area).charAt(0) + "] No " + it.no + " " + cut(it.q, 34) + " → '" + cut(ansOf(it).replace(/^[①②③④⑤⊙◎○]\s*/, ""), 30) + "' (" + vevFmt(p) + "점)" + memo(it)); });
+    }
     L.push("");
     L.push("2. 필수 항목");
     var reqN = b.items.filter(function (it) { return it.req; }).length;
