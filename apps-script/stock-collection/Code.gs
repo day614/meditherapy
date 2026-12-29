@@ -1,6 +1,11 @@
 // ============================================================
 //  통합재고 + 재고 시뮬레이션 통합 스크립트  (v3 / 2026-10-30 개정)
 //
+//  [v3.17e — 2026-12-29] 2027년 재고 파일 연결(STOCK_SRC — 해마다 한 줄씩 더함).
+//   · K-메디 · K-히디프: 날짜 칸마다 그 해 파일에서(2026 날짜 = 2026 파일, 2027 날짜 = 2027 파일),
+//     품목 줄은 오늘이 속한 해 파일 기준 · 다른 해 칸은 마스터코드 + 구분으로 맞춤 → 해가 바뀌어도 시뮬이 끊기지 않는다.
+//     날짜 행은 연도까지 정확한 날짜로 쓴다('MM/DD' 글자면 연도를 잘못 짐작).
+//   · 대만 메디 · 대만 히디프: 오늘 날짜 열이 있는 해 파일 · 홍콩 메디(2027~) 새로 — 통합재고 '홍콩 재고' 칸.
 //  [v3.17d — 2026-12-17] 시뮬레이션 메뉴: K-메디 · K-히디프 복사본이 오늘 가져온 것이 아니면 먼저 알린다
 //   (자동 실행이 안 돈 날 옛 복사본의 입고예정이 시뮬에 그대로 잡히던 일).
 //  [v3.17c — 2026-12-17] 매일 20시 자동 실행(dailyStart 트리거)이 없어지면 저절로 다시 건다.
@@ -1470,17 +1475,49 @@ function debugInspectItem() {
 
 
 // ============================================================
-//  [v3] 재고시트 가져오기 (IMPORTRANGE 대신 값 직접 복사)
-//   K-히디프 ← [히디프]_KCTC_26.01 / K-메디 ← A,N,B 재고_26.01
-//   원본 탭이 매달 새로 생기면 srcTab / srcGid 를 새 탭으로 바꾼다.
+//  [v3 · v3.17e] 재고시트 가져오기 (IMPORTRANGE 대신 값 직접 복사)
+//   원본은 해마다 새 파일이다(STOCK_SRC). 날짜 칸은 그 날짜가 속한 해의 파일에서 가져온다
+//   (2026년 날짜 = 2026 파일, 2027년 날짜 = 2027 파일). 품목 줄(왼쪽 코드 · 품목명 · 구분)은 '오늘이 속한 해'
+//   파일 기준이고, 다른 해 파일의 날짜 칸은 마스터코드 + 구분으로 줄을 맞춰 붙인다.
+//   → 12월 말에도 다음 해 1월 입고예정이 시뮬에 잡히고, 1월 초에도 지난 출고(최근 7일 · 평시 기간)를 계산한다.
+//   새해 파일이 생기면 STOCK_SRC 에 { year, id, gid } 한 줄씩 더한다(탭 이름이 바뀌어도 gid 로 찾음).
 // ============================================================
+var STOCK_SRC = {
+  'K-히디프': [
+    { year: 2026, id: '1yLf66PpjP9IXgvq6Era7RoNWioaGCB10ZoE3kgSJrgs', tab: '[히디프]_KCTC_26.01', gid: 963391381 },
+    { year: 2027, id: '1zHp-D6wxPhj36-s14Mp6WagLa2y5EtAX5eLsJXc0UE8', gid: 963391381 }      // 2027 HYU_Inventory
+  ],
+  'K-메디': [
+    { year: 2026, id: '1dD0MHMVBxFN0efhT-MLe7oeww_n8NqJCARH3PLMnm-A', tab: 'A,N,B 재고_26.01', gid: 1047430116 },
+    { year: 2027, id: '1mogVXEMAiiWl4LvVqoAR4f0RmW6KJ5F1cX7DqPCfN-A', gid: 1912555739 }     // [GSCM] 2027년 메디테라피 재고 현황
+  ],
+  'TW-메디': [
+    { year: 2026, id: '1V1Xejmb8KQUeC8tuXl67Oh02NjE6aA517TEl3gSF1cs' },                      // 대만 재고-2023
+    { year: 2027, id: '1vI_sN_bk_0GcWN4jcFNzzva2MmShzzWOAY40xIwbfs4', gid: 1450445876 }      // 대만 메디 재고-2027
+  ],
+  'TW-히디프': [
+    { year: 2026, id: '1nfcmADo7-HYIyQk3oFUgrWvpYr-V0odCArHYZhZw2SM' },                      // 대만 히디프 재고
+    { year: 2027, id: '1EpjuKi5ZGQuVOGLNKD7_2GGVPqKe_YcAoUWsa5e-7wI', gid: 2051563363 }      // 대만 히디프 재고 2027
+  ],
+  'HK-메디': [
+    { year: 2027, id: '1TRyI5z3-UThqoPIe20XqvX5l_7e_pnLF4bFQxBkfrAs', gid: 456757532 }       // 홍콩 메디 재고 시트- 2027
+  ]
+};
 var STOCK_JOBS = [
-  { name: 'K-히디프', dstGid: 548187392,
-    srcId: '1yLf66PpjP9IXgvq6Era7RoNWioaGCB10ZoE3kgSJrgs', srcTab: '[히디프]_KCTC_26.01', srcGid: 963391381 },
-  { name: 'K-메디', dstGid: 0,
-    srcId: '1dD0MHMVBxFN0efhT-MLe7oeww_n8NqJCARH3PLMnm-A', srcTab: 'A,N,B 재고_26.01', srcGid: 1047430116 }
+  { name: 'K-히디프', dstGid: 548187392 },
+  { name: 'K-메디',   dstGid: 0 }
 ];
 var STOCK_CHUNK = 5000;   // 한 번에 읽고 쓰는 줄 수
+
+function thisYear_() { return Number(Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy')); }
+
+// 오늘이 속한 해 파일 먼저, 그다음 가까운 해(같으면 새 해) 순
+function stockSrcOrder_(name) {
+  var y = thisYear_();
+  return (STOCK_SRC[name] || []).slice().sort(function (a, b) {
+    return Math.abs(a.year - y) - Math.abs(b.year - y) || b.year - a.year;
+  });
+}
 
 function importAllStock() {
   ensureDailyTrigger_();   // [v3.17c]
@@ -1534,95 +1571,200 @@ function sheetByPrefix_(ss, name) {
   return hit.length === 1 ? hit[0] : null;
 }
 
-function importOne_(job) {
-  // 원본 탭 찾기 — 원본 파일이 다른 스크립트로 탭을 지웠다 만드는 중이면 "시트가 없습니다"가 날 수 있어
-  //  3번까지 다시 열어서 시도한다
-  var src = null, srcName = '', lastRow = 0, nCol = 0, findErr = null;
-  for (var attempt = 1; attempt <= 3 && !src; attempt++) {
+// 원본 파일 · 탭 열기(탭 이름 → gid → 이름 앞부분). 원본이 탭을 지웠다 만드는 중일 수 있어 3번까지
+function stockOpenSrc_(spec) {
+  var lastErr = null;
+  for (var attempt = 1; attempt <= 3; attempt++) {
     try {
-      var srcSs = SpreadsheetApp.openById(job.srcId);
-      var s = srcSs.getSheetByName(job.srcTab) || sheetByGid_(srcSs, job.srcGid) || sheetByPrefix_(srcSs, job.srcTab);
-      if (!s) throw new Error('원본 탭이 없습니다: ' + job.srcTab + ' (원본 파일에서 탭 이름이 바뀌었는지 확인)');
-      srcName = s.getName();   // 실제로 가져온 원본 탭 — 결과 알림에 표시
-      lastRow = s.getLastRow(); nCol = s.getLastColumn();
-      src = s;
+      var ss2 = SpreadsheetApp.openById(spec.id);
+      var s = (spec.tab ? ss2.getSheetByName(spec.tab) : null) ||
+              (spec.gid != null ? sheetByGid_(ss2, spec.gid) : null) ||
+              (spec.tab ? sheetByPrefix_(ss2, spec.tab) : null);
+      if (!s) throw new Error('원본 탭이 없습니다: ' + (spec.tab || ('gid ' + spec.gid)) + ' (' + ss2.getName() + ')');
+      return { ss: ss2, sh: s };
     } catch (e) {
-      findErr = e;
+      lastErr = e;
       if (/원본 탭이 없습니다/.test(e.message)) break;
-      Utilities.sleep(5000);
+      Utilities.sleep(4000);
     }
   }
-  if (!src) throw new Error('원본 탭 열기 실패: ' + (findErr ? findErr.message : ''));
-  var dst = SIM_SS.getSheetByName(job.name) || sheetByGid_(SIM_SS, job.dstGid);
-  if (!dst) throw new Error('받을 탭이 없습니다: ' + job.name);
+  throw lastErr;
+}
+
+// 원본 하나 읽기: 왼쪽 열 + (그 해 날짜 중) 남길 기간의 날짜 열 + 그 칸 메모 + 줄 열쇠(마스터코드|구분)
+//  primary 가 아니고 남길 날짜가 없으면 null
+function stockReadSrc_(spec, keep, primary) {
+  var o = stockOpenSrc_(spec), src = o.sh;
+  var lastRow = src.getLastRow(), nCol = src.getLastColumn();
   if (lastRow < 1 || nCol < 1) throw new Error('원본이 비어 있습니다');
-
-  // [v3.15] 원본 전체(1년치 날짜 열 + 메모)를 복사하면 재고모음 파일이 너무 무거워져
-  //  "스프레드시트 서비스 타임아웃"이 계속 났다. → 왼쪽 코드 · 품목명 · 구분 열 + 계산에 쓰는 기간의 날짜 열만 가져온다.
+  var head = src.getRange(1, 1, Math.min(25, lastRow), nCol).getValues();
   var win = null;
-  try {
-    var head = src.getRange(1, 1, Math.min(25, lastRow), nCol).getValues();
-    win = stockDateWindow_(head, nCol, stockKeepRange_());
-  } catch (e) { win = null; Logger.log('[importOne_] 날짜 범위 찾기 실패 — 전체 복사: ' + e.message); }
-  var blocks = (win ? [[1, win.leftWidth], [win.wStart + 1, win.wEnd - win.wStart + 1]] : [[1, nCol]])
-    .filter(function (b) { return b[1] > 0; });
-  var outCols = blocks.reduce(function (sum, b) { return sum + b[1]; }, 0);
+  try { win = stockDateWindow_(head, nCol, keep, spec.year, spec.year); }
+  catch (e) { win = null; Logger.log('[stockReadSrc_] 날짜 범위 찾기 실패: ' + e.message); }
+  if (!win && !primary) return null;
 
-  // 1) 먼저 값을 전부 읽는다 — 읽다가 실패하면 기존 값은 그대로 남는다
-  var rows = [];
+  var leftW = win ? win.leftWidth : nCol;            // 날짜를 못 찾으면(주 원본) 예전처럼 전체 복사
+  var dW = win ? win.wEnd - win.wStart + 1 : 0;
+  var left = [], dates = [];
   try {
     for (var r = 1; r <= lastRow; r += STOCK_CHUNK) {
       var n = Math.min(STOCK_CHUNK, lastRow - r + 1);
-      var parts = blocks.map(function (b) { return src.getRange(r, b[0], n, b[1]).getValues(); });
-      for (var k = 0; k < n; k++) rows.push([].concat.apply([], parts.map(function (pt) { return pt[k]; })));
+      left = left.concat(src.getRange(r, 1, n, leftW).getValues());
+      if (dW) dates = dates.concat(src.getRange(r, win.wStart + 1, n, dW).getValues());
     }
-  } catch (e) { throw new Error('원본 값 읽기 실패: ' + e.message); }
+  } catch (e) { throw new Error('원본 값 읽기 실패(' + spec.year + '): ' + e.message); }
 
   // 셀 메모는 날짜 칸 것만(출고 칸 일괄 출고 표시용) — 못 읽어도 값 가져오기는 계속한다
-  var notes = [], noteWarn = '';
-  try {
-    var nb = blocks[blocks.length - 1], leftPad = outCols - nb[1];
-    for (var r2 = 1; r2 <= lastRow; r2 += STOCK_CHUNK) {
-      var n2 = Math.min(STOCK_CHUNK, lastRow - r2 + 1);
-      var np0 = src.getRange(r2, nb[0], n2, nb[1]).getNotes();
-      for (var k2 = 0; k2 < n2; k2++) notes.push(new Array(leftPad).fill('').concat(np0[k2]));
-    }
-  } catch (e) { notes = null; noteWarn = '메모 못 가져옴(' + e.message + ')'; }
+  var notes = null, noteWarn = '';
+  if (dW) {
+    try {
+      notes = [];
+      for (var r2 = 1; r2 <= lastRow; r2 += STOCK_CHUNK) {
+        var n2 = Math.min(STOCK_CHUNK, lastRow - r2 + 1);
+        notes = notes.concat(src.getRange(r2, win.wStart + 1, n2, dW).getNotes());
+      }
+    } catch (e) { notes = null; noteWarn = '메모 못 가져옴(' + e.message + ')'; }
+  }
 
-  // 2) 받을 탭을 전부 비우고(예전에 넓게 복사한 열까지) 크기 맞추기
+  // 줄 열쇠: 머리글의 마스터코드 · 구분 열 → '마스터코드(위 줄에서 이어받음)|구분'
+  var mCol = -1, lCol = -1, hRow = -1;
+  for (var hr = 0; hr < Math.min(25, left.length) && hRow < 0; hr++) {
+    for (var hc = 0; hc < left[hr].length; hc++) {
+      var hv = String(left[hr][hc]).replace(/\s/g, '');
+      if (mCol < 0 && hv === '마스터코드') mCol = hc;
+      if (lCol < 0 && (hv === '구분' || hv === '배송일기준')) lCol = hc;
+    }
+    if (mCol >= 0 && lCol >= 0) hRow = hr;
+    else { mCol = -1; lCol = -1; }
+  }
+  var keys = null;
+  if (hRow >= 0) {
+    keys = new Array(left.length).fill(null);
+    var curM = '';
+    for (var kr = hRow + 1; kr < left.length; kr++) {
+      var mv = String(left[kr][mCol] || '').trim().toUpperCase();
+      if (mv && !/^#/.test(mv)) curM = mv;
+      var lv = String(left[kr][lCol] || '').replace(/\s/g, '');
+      if (curM && lv) keys[kr] = curM + '|' + lv;
+    }
+  }
+  return { spec: spec, name: o.ss.getName() + ' > ' + src.getName(), tabName: src.getName(), nCol: nCol,
+           lastRow: lastRow, leftW: leftW, left: left, win: win, dW: dW, dates: dates, notes: notes,
+           noteWarn: noteWarn, keys: keys, hRow: hRow };
+}
+
+function importOne_(job) {
+  var keep = stockKeepRange_();
+  var order = stockSrcOrder_(job.name);
+  if (!order.length) throw new Error('STOCK_SRC 에 원본이 없습니다: ' + job.name);
+
+  // 1) 주 원본(오늘이 속한 해 파일) — 못 열면 다음 해 파일을 주 원본으로
+  var P = null, errs = [];
+  for (var i = 0; i < order.length && !P; i++) {
+    try { P = stockReadSrc_(order[i], keep, true); }
+    catch (e) { errs.push(order[i].year + ' 파일: ' + e.message); }
+  }
+  if (!P) throw new Error('원본 열기 실패 — ' + errs.join(' / '));
+  var dst = SIM_SS.getSheetByName(job.name) || sheetByGid_(SIM_SS, job.dstGid);
+  if (!dst) throw new Error('받을 탭이 없습니다: ' + job.name);
+
+  // 2) 다른 해 파일의 날짜 칸
+  var blocks = [];
+  if (P.dW) blocks.push({ S: P, map: null });
+  var extraTxt = [];
+  order.forEach(function (spec) {
+    if (spec === P.spec || !P.win) return;
+    var O = null;
+    try { O = stockReadSrc_(spec, keep, false); }
+    catch (e) { extraTxt.push('⚠️ ' + spec.year + ' 파일 못 읽음(' + e.message + ')'); return; }
+    if (!O || !O.dW) return;                                  // 남길 기간에 그 해 날짜가 없음
+    if (!P.keys || !O.keys) { extraTxt.push('⚠️ ' + spec.year + ' 파일 줄을 맞출 수 없음(마스터코드 · 구분 머리글 없음)'); return; }
+    // 줄 맞추기: 머리글 위쪽은 날짜 행 기준 같은 거리, 품목 줄은 열쇠(같은 열쇠가 여럿이면 차례대로)
+    var q = {};
+    O.keys.forEach(function (k, r) { if (k) (q[k] = q[k] || []).push(r); });
+    var map = new Array(P.lastRow).fill(-1), hit = 0, want = 0;
+    for (var r = 0; r < P.lastRow; r++) {
+      if (r <= P.hRow) {
+        var sr = r - P.win.dateRow + O.win.dateRow;
+        if (sr >= 0 && sr <= O.hRow && sr < O.lastRow) map[r] = sr;
+      } else if (P.keys[r]) {
+        want++;
+        var list = q[P.keys[r]];
+        if (list && list.length) { map[r] = list.shift(); hit++; }
+      }
+    }
+    blocks.push({ S: O, map: map });
+    extraTxt.push(spec.year + ' 파일 ' + O.win.fromLbl + '~' + O.win.toLbl + ' (줄 맞춤 ' + hit + '/' + want + ')');
+  });
+  blocks.sort(function (a, b) { return a.S.win.fromLbl < b.S.win.fromLbl ? -1 : 1; });
+
+  var outCols = P.leftW + blocks.reduce(function (s, b) { return s + b.S.dW; }, 0);
+  var dateRow = P.win ? P.win.dateRow : -1;
+  var rows = [], notes = [], anyNote = false;
+  for (var r3 = 0; r3 < P.lastRow; r3++) {
+    var row = P.left[r3].slice(), nrow = new Array(P.leftW).fill('');
+    blocks.forEach(function (b) {
+      var S = b.S, sr = b.map ? b.map[r3] : r3;
+      var vals = sr >= 0 ? S.dates[sr] : new Array(S.dW).fill('');
+      if (r3 === dateRow) {
+        // 날짜 행은 연도까지 정확한 날짜로 — 'MM/DD' 글자면 시뮬 · 통합재고가 연도를 잘못 짐작한다
+        vals = vals.map(function (v, j) {
+          var l = S.win.lbls[S.win.wStart + j];
+          if (!l) return v;
+          var p = l.split('/');
+          return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+        });
+      }
+      row = row.concat(vals);
+      var nv = (S.notes && sr >= 0) ? S.notes[sr] : new Array(S.dW).fill('');
+      if (S.notes) anyNote = true;
+      nrow = nrow.concat(nv);
+    });
+    rows.push(row);
+    notes.push(nrow);
+  }
+  var noteWarn = blocks.map(function (b) { return b.S.noteWarn; }).filter(String).join(' · ');
+
+  // 3) 받을 탭을 전부 비우고(예전에 넓게 복사한 열까지) 크기 맞추기 → 나눠서 쓴다
   try {
     if (dst.getMaxRows() < rows.length) dst.insertRowsAfter(dst.getMaxRows(), rows.length - dst.getMaxRows());
     if (dst.getMaxColumns() < outCols) dst.insertColumnsAfter(dst.getMaxColumns(), outCols - dst.getMaxColumns());
     var whole = dst.getRange(1, 1, dst.getMaxRows(), dst.getMaxColumns());
     whole.clearContent();
     whole.clearNote();
-
-    // 3) 나눠서 쓴다
-    for (var i = 0; i < rows.length; i += STOCK_CHUNK) {
-      var part = rows.slice(i, i + STOCK_CHUNK);
-      dst.getRange(i + 1, 1, part.length, outCols).setValues(part);
+    for (var w = 0; w < rows.length; w += STOCK_CHUNK) {
+      var part = rows.slice(w, w + STOCK_CHUNK);
+      dst.getRange(w + 1, 1, part.length, outCols).setValues(part);
     }
+    if (dateRow >= 0 && outCols > P.leftW)
+      dst.getRange(dateRow + 1, P.leftW + 1, 1, outCols - P.leftW).setNumberFormat('MM/dd');
     SpreadsheetApp.flush();
   } catch (e) { throw new Error('받을 탭 쓰기 실패: ' + e.message); }
 
-  if (notes) {
+  if (anyNote) {
     try {
       for (var j = 0; j < notes.length; j += STOCK_CHUNK) {
         var np = notes.slice(j, j + STOCK_CHUNK);
         dst.getRange(j + 1, 1, np.length, outCols).setNotes(np);
       }
-    } catch (e) { noteWarn = '메모 쓰기 실패(' + e.message + ')'; }
+    } catch (e) { noteWarn = (noteWarn ? noteWarn + ' · ' : '') + '메모 쓰기 실패(' + e.message + ')'; }
   }
-  var winText = win ? ' · 날짜 ' + win.fromLbl + '~' + win.toLbl + ' (' + nCol + '열 → ' + outCols + '열)' : ' · 전체 ' + nCol + '열';
   if (noteWarn) Logger.log('[importOne_] ' + job.name + ': ' + noteWarn);
+
+  var winText = P.win
+    ? ' · ' + P.spec.year + ' 파일 ' + P.win.fromLbl + '~' + P.win.toLbl + ' (' + P.nCol + '열 → ' + outCols + '열)'
+    : ' · 전체 ' + P.nCol + '열';
+  var srcTxt = ' [원본 ' + P.name + ']';
   // A1에 업데이트 일시. 단, 원본 A1에 값이 있으면(헤더일 수 있음) 덮어쓰지 않고 메모로만 남긴다
   //  — 'EAN' 같은 헤더를 지우면 통합재고 · 시뮬레이션이 열을 못 찾는다.
   var a1 = dst.getRange(1, 1);
   if (String(rows[0][0]).trim() === '') a1.setValue(stampText_());
   a1.setNote('마지막 가져오기: ' +
     Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') + ' (' + rows.length + '줄)' +
+    '\n' + P.name + (extraTxt.length ? '\n' + extraTxt.join('\n') : '') +
     (noteWarn ? '\n' + noteWarn : ''));
-  return rows.length + '줄' + winText + (srcName !== job.srcTab ? ' (원본 탭: ' + srcName + ')' : '') + (noteWarn ? ' · ⚠️ ' + noteWarn : '');
+  return rows.length + '줄' + winText + (extraTxt.length ? ' + ' + extraTxt.join(' · ') : '') + srcTxt +
+         (errs.length ? ' · ⚠️ ' + errs.join(' / ') : '') + (noteWarn ? ' · ⚠️ ' + noteWarn : '');
 }
 
 // [v3.15] 재고 탭에 남길 날짜 기간: 오늘 45일 전(또는 시뮬설정의 평시 · 이벤트 시작일 중 더 이른 날) ~ 오늘 330일 뒤
@@ -1643,7 +1785,8 @@ function stockKeepRange_() {
 
 // 원본 머리글(앞 25행)에서 날짜 행을 찾아 남길 열을 정한다. 못 찾으면 null(전체 복사).
 //  leftWidth = 날짜가 연달아 시작되기 전까지의 왼쪽 열 수(코드 · 품목명 · 구분 …), wStart~wEnd = 남길 날짜 열(0부터)
-function stockDateWindow_(head, nCol, keep) {
+//  [v3.17e] yearHint: 날짜가 'MM/DD' 글자일 때 원본 파일의 해(첫 날짜가 12월이면 그 앞 해부터) · onlyYear: 그 해 날짜만
+function stockDateWindow_(head, nCol, keep, yearHint, onlyYear) {
   var dateRow = -1;
   for (var r = 0; r < head.length && dateRow < 0; r++) {
     var cnt = 0;
@@ -1666,7 +1809,7 @@ function stockDateWindow_(head, nCol, keep) {
     }
     if (mm === null) continue;
     if (yyyy === null) {
-      if (inferredYear === null) inferredYear = new Date().getFullYear();
+      if (inferredYear === null) inferredYear = yearHint ? (mm === 12 ? yearHint - 1 : yearHint) : new Date().getFullYear();
       if (prevMonth !== null && mm < prevMonth - 1) inferredYear++;
       yyyy = inferredYear;
     } else inferredYear = yyyy;
@@ -1684,11 +1827,13 @@ function stockDateWindow_(head, nCol, keep) {
   var wStart = -1, wEnd = -1;
   for (var c4 = start; c4 < nCol; c4++) {
     if (!lbls[c4] || lbls[c4] < keep.from || lbls[c4] > keep.to) continue;
+    if (onlyYear && lbls[c4].slice(0, 4) !== String(onlyYear)) continue;
     if (wStart < 0) wStart = c4;
     wEnd = c4;
   }
   if (wStart < 0) return null;
-  return { leftWidth: start, wStart: wStart, wEnd: wEnd, fromLbl: lbls[wStart], toLbl: lbls[wEnd] };
+  return { leftWidth: start, wStart: wStart, wEnd: wEnd, fromLbl: lbls[wStart], toLbl: lbls[wEnd],
+           dateRow: dateRow, lbls: lbls };
 }
 
 // [v3.4] 탭 A1에 넣는 업데이트 일시 문구
@@ -2281,7 +2426,7 @@ function createConsolidatedInventory() {
     var it = items[key];
     if (!it) {
       it = items[key] = { key: key, ean: '', code: '', master: '', name: '', altName: '', codes: [], kSrc: '',
-                          kctcQty: 0, move: 0, jsl: 0, acrossb: 0, fba: 0, twQty: 0, danJong: false };
+                          kctcQty: 0, move: 0, jsl: 0, acrossb: 0, fba: 0, twQty: 0, hkQty: 0, danJong: false };
     }
     if (kSrc && !it.kSrc) it.kSrc = kSrc;
     (codes || []).forEach(function(c) {
@@ -2412,17 +2557,19 @@ function createConsolidatedInventory() {
   // ── 3~4. TW-메디 / TW-히디프 ─────────────────────────────
   //  [v3.17b] 대만 원본 시트 양식이 바뀌었다(4행 머리글 EAN · 품목코드 · … · 품목명 · 구분, 3행 날짜,
   //  재고 줄 이름 '가용 재고', 코드는 품목 묶음 첫 줄에만). 원본 파일에서 직접 읽는다 — twReadSrc_.
-  var twDateStr = '';
-  [TAB.TW_MEDI, TAB.TW_HIDIF].forEach(function(twTabName) {
+  //  [v3.17e] 원본 파일은 해마다 바뀐다(STOCK_SRC) · 홍콩(HK-메디 · 2027~)도 같은 양식이라 같이 읽어 '홍콩 재고' 칸에.
+  var twDateStr = '', hkDateStr = '';
+  [TAB.TW_MEDI, TAB.TW_HIDIF, 'HK-메디'].forEach(function(twTabName) {
+    var qf = twTabName === 'HK-메디' ? 'hkQty' : 'twQty';
     var T = null, why = '';
-    try { T = twReadSrc_(TW_SRC_[twTabName]); } catch (e) { why = e.message; }
-    if (!T) {
+    try { T = twReadSrc_(twTabName); } catch (e) { why = e.message; }
+    if (!T && qf === 'twQty') {
       // 원본을 못 읽으면 재고모음 안의 탭으로
       var sh = ss.getSheetByName(twTabName);
       if (sh && sh.getLastRow() > 1) { try { T = twReadSheet_(sh); } catch (e2) { why += ' / 탭: ' + e2.message; } }
       else why += ' / 탭 비어 있음';
     }
-    if (!T) { sheetStatus.push(twTabName + ': ⚠️ 대만 재고 못 읽음 (' + why + ')'); return; }
+    if (!T) { sheetStatus.push(twTabName + ': ⚠️ 재고 못 읽음 (' + why + ')'); return; }
 
     var hdr = T.hdr, gubunCol = T.gubunCol, nameCol = T.nameCol, codeCols = T.codeCols;
     var curName = '', curCodes = [], matched = 0, added = 0, total = 0, aliasHit = 0;
@@ -2446,7 +2593,7 @@ function createConsolidatedInventory() {
 
       if (!sp3.all.length) {
         if (!curName || curName.indexOf('전체') >= 0) {
-          if (totalRow === null) totalRow = { name: curName || (twTabName + ' 대만창고 (통합)'), qty: qty3 };
+          if (totalRow === null) totalRow = { name: curName || (twTabName + (qf === 'hkQty' ? ' 홍콩창고 (통합)' : ' 대만창고 (통합)')), qty: qty3 };
           continue;
         }
         if (qty3 === 0) continue;
@@ -2454,7 +2601,7 @@ function createConsolidatedInventory() {
         if (kn) aliasHit++;
         else kn = itemKeyFor([], curName);
         var itn = touchItem(kn, [], curName);
-        itn.twQty += qty3;
+        itn[qf] += qty3;
         total++;
         matched++;
         continue;
@@ -2471,14 +2618,14 @@ function createConsolidatedInventory() {
       var it3  = touchItem(key3, rawCodes, curName);
       if (Object.keys(items).length > before) added++; else matched++;
       setDisplay(it3, sp3.weak[0] || '', sp3.strong[1] || '', sp3.strong[0] || '');
-      it3.twQty += qty3;
+      it3[qf] += qty3;
     }
 
     var src = T.from + ' · ' + T.dateTxt + (T.exact ? '' : ' (오늘 날짜 열 없음 → 가장 가까운 지난 날짜)');
     if (total === 0 && totalRow) {
       var tk = 'TWTOTAL_' + twTabName;
       var tit = touchItem(tk, [], totalRow.name);
-      tit.twQty += totalRow.qty;
+      tit[qf] += totalRow.qty;
       sheetStatus.push(twTabName + ': ⚠️ 품목별 코드열 없음 → 전체 합계 ' + totalRow.qty + '만 반영 [' + src + ']');
     } else {
       sheetStatus.push(twTabName + ': ' + total + '개 (기존품목 매칭 ' + matched + ' / 신규 ' + added + ' / 대만품목명 연결 ' + aliasHit +
@@ -2488,6 +2635,7 @@ function createConsolidatedInventory() {
                        }).join(',') : '없음') + ' [' + src + ']');
     }
     if (twTabName === TAB.TW_MEDI) twDateStr = T.dateTxt;
+    if (qf === 'hkQty') hkDateStr = T.dateTxt;
   });
 
   // ── 5. 아마존 ────────────────────────────────────────────
@@ -2565,7 +2713,7 @@ function createConsolidatedInventory() {
 
   // ── 7. 통합재고 탭 출력 ──────────────────────────────────
   var headers = ['순서', 'EAN', '상품코드', '마스터코드', '품목명', 'KCTC 가용재고',
-                 '아마존 이동중', '아마존 JSL', '아마존 ACROSSB', '아마존 FBA', '대만 재고', '총합계'];
+                 '아마존 이동중', '아마존 JSL', '아마존 ACROSSB', '아마존 FBA', '대만 재고', '홍콩 재고', '총합계'];
   var outSheet = ss.getSheetByName(TAB.OUT);
   if (!outSheet) outSheet = ss.insertSheet(TAB.OUT);
 
@@ -2581,9 +2729,10 @@ function createConsolidatedInventory() {
     .setBackground('#4472C4').setFontColor('white').setFontWeight('bold');
 
   var today = new Date();
+  outSheet.getRange(1, headers.length + 1).clearContent();   // [v3.17e] 칸이 하나 늘어 예전 기준일 칸(N1) 지움
   outSheet.getRange(1, headers.length + 2).setValue(
     '기준일: ' + Utilities.formatDate(today, 'Asia/Seoul', 'yyyy-MM-dd HH:mm') +
-    (twDateStr ? ' | 대만:' + twDateStr : '')
+    (twDateStr ? ' | 대만:' + twDateStr : '') + (hkDateStr ? ' | 홍콩:' + hkDateStr : '')
   );
 
   var allOrderVals = Object.keys(existingOrder).map(function(k) { return existingOrder[k]; });
@@ -2592,12 +2741,12 @@ function createConsolidatedInventory() {
 
   Object.keys(items).forEach(function(key) {
     var it = items[key];
-    var total = it.kctcQty + it.move + it.jsl + it.acrossb + it.fba + it.twQty;
+    var total = it.kctcQty + it.move + it.jsl + it.acrossb + it.fba + it.twQty + it.hkQty;
     var order = lookupOrder(existingOrder, it.master, it.ean, it.code, it.name);
     if (!order) order = ++maxOrder;
     var displayName = it.danJong ? '[단종] ' + it.name : it.name;
     var row = [order, it.ean, it.code, it.master, displayName,
-               it.kctcQty, it.move, it.jsl, it.acrossb, it.fba, it.twQty, total];
+               it.kctcQty, it.move, it.jsl, it.acrossb, it.fba, it.twQty, it.hkQty, total];
     if (it.danJong) danJongRows.push(row); else normalRows.push(row);
   });
 
@@ -2613,12 +2762,12 @@ function createConsolidatedInventory() {
       .setBackground('#EEEEEE').setFontColor('#888888');
   }
 
-  var twItems = 0;
-  Object.keys(items).forEach(function(k) { if (items[k].twQty > 0) twItems++; });
+  var twItems = 0, hkItems = 0;
+  Object.keys(items).forEach(function(k) { if (items[k].twQty > 0) twItems++; if (items[k].hkQty > 0) hkItems++; });
 
   safeAlert(
     '완료! 총 ' + allRows.length + '개 품목 (중복 없음)\n' +
-    '(단종: ' + danJongRows.length + '개 / 대만재고 있는 품목: ' + twItems + '개)\n' +
+    '(단종: ' + danJongRows.length + '개 / 대만재고 있는 품목: ' + twItems + '개 / 홍콩재고: ' + hkItems + '개)\n' +
     '품목명 채움 — 재고시트: ' + nameFilled + '개 / 아마존 영문명: ' + altNameFilled + '개\n\n' +
     sheetStatus.join('\n') + '\n\n' +
     '순서 변경 후 💾 순서 저장 실행하세요!'
@@ -2740,22 +2889,30 @@ function checkArrivalMismatch() {
 //  [v3.17b] 대만 재고 읽기
 //   원본: '대만 재고-2023'(메디) · '대만 히디프 재고'(히디프). 재고모음의 TW 탭은 옛 양식 복사본이거나 비어 있다.
 // ============================================================
-var TW_SRC_ = {
-  'TW-메디':   '1V1Xejmb8KQUeC8tuXl67Oh02NjE6aA517TEl3gSF1cs',
-  'TW-히디프': '1nfcmADo7-HYIyQk3oFUgrWvpYr-V0odCArHYZhZw2SM'
-};
-
-function twReadSrc_(id) {
-  if (!id) throw new Error('원본 ID 없음');
-  var ss2 = SpreadsheetApp.openById(id);
-  var list = ss2.getSheets(), errs = [];
-  for (var i = 0; i < list.length; i++) {
-    try {
-      var T = twReadSheet_(list[i]);
-      if (T) { T.from = ss2.getName() + ' > ' + list[i].getName(); return T; }
-    } catch (e) { errs.push(list[i].getName() + ': ' + e.message); }
+// [v3.17e] 원본 파일 목록은 STOCK_SRC('TW-메디' · 'TW-히디프' · 'HK-메디') — 해마다 파일이 바뀐다.
+//  오늘 날짜 열이 있는 파일을 쓴다(오늘이 속한 해 파일 먼저). gid 탭을 먼저 보고, 없으면 양식이 맞는 첫 탭.
+function twReadSrc_(name) {
+  var order = stockSrcOrder_(name), errs = [], soft = null;
+  if (!order.length) throw new Error('STOCK_SRC 에 원본이 없습니다: ' + name);
+  for (var k = 0; k < order.length; k++) {
+    var spec = order[k], ss2 = null;
+    try { ss2 = SpreadsheetApp.openById(spec.id); }
+    catch (e) { errs.push(spec.year + ' 파일 열기 실패: ' + e.message); continue; }
+    var list = ss2.getSheets(), first = spec.gid != null ? sheetByGid_(ss2, spec.gid) : null;
+    if (first) list = [first].concat(list.filter(function (x) { return x !== first; }));
+    var got = null;
+    for (var i = 0; i < list.length && !got; i++) {
+      try {
+        var T = twReadSheet_(list[i]);
+        if (T) { T.from = ss2.getName() + ' > ' + list[i].getName(); got = T; }
+      } catch (e) { errs.push(spec.year + ' ' + list[i].getName() + ': ' + e.message); }
+    }
+    if (!got) continue;
+    if (got.exact) return got;          // 오늘 날짜 열이 있으면 바로
+    if (!soft) soft = got;              // 없으면 가장 가까운 지난 날짜 — 다른 해 파일도 본 뒤
   }
-  throw new Error('대만 재고 양식 탭을 못 찾음' + (errs.length ? ' (' + errs[0] + ')' : ''));
+  if (soft) return soft;
+  throw new Error('재고 양식 탭을 못 찾음' + (errs.length ? ' (' + errs[0] + ')' : ''));
 }
 
 // 날짜 칸 값 → 그날 0시 Date (Date · '2026-12- 16' · '2026/12/16' 모양)
@@ -2763,6 +2920,34 @@ function twDateOf_(v) {
   if (v instanceof Date && !isNaN(v)) { var d = new Date(v); d.setHours(0, 0, 0, 0); return d; }
   var m = String(v || '').replace(/\s/g, '').match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/);
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+}
+
+// [v3.17e] 날짜 줄 한 줄 → 열마다 Date. 'MM/DD' 글자(연도 없음)는 첫 날짜를 오늘과 가장 가까운 해로 잡고
+//  달이 줄어들면 다음 해로 넘긴다(2027 파일이 26년 12/21 부터 27년 12/31 까지 있어도 같은 날짜가 겹치지 않게)
+function twRowDates_(row, from, to) {
+  var out = [], y = null, prevM = null, now = new Date(); now.setHours(0, 0, 0, 0);
+  for (var c = 0; c < to; c++) {
+    out[c] = null;
+    if (c < from) continue;
+    var v = row[c];
+    var d = twDateOf_(v);
+    if (d) { y = d.getFullYear(); prevM = d.getMonth() + 1; out[c] = d; continue; }
+    var m = String(v || '').replace(/\s/g, '').match(/^(\d{1,2})\/(\d{1,2})$/);
+    if (!m) continue;
+    var mm = Number(m[1]), dd = Number(m[2]);
+    if (mm < 1 || mm > 12 || dd < 1 || dd > 31) continue;
+    if (y === null) {
+      var best = null;
+      [now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].forEach(function (yy) {
+        var t = Math.abs(new Date(yy, mm - 1, dd).getTime() - now.getTime());
+        if (!best || t < best.t) best = { y: yy, t: t };
+      });
+      y = best.y;
+    } else if (prevM !== null && mm < prevM - 1) y++;
+    prevM = mm;
+    out[c] = new Date(y, mm - 1, dd);
+  }
+  return out;
 }
 
 // 한 탭에서 머리글 · 날짜 · 오늘 열을 찾고, 왼쪽(코드 · 품목명 · 구분) 칸과 오늘 수량 칸만 읽는다.
@@ -2792,8 +2977,9 @@ function twReadSheet_(sh) {
   var best = null;
   for (var r2 = 0; r2 <= hdrRow; r2++) {
     var cnt = 0, hit = -1, prev = -1, prevT = -1;
+    var rowD = twRowDates_(top[r2], gubunCol, lastCol);
     for (var c2 = gubunCol; c2 < lastCol; c2++) {
-      var d = twDateOf_(top[r2][c2]);
+      var d = rowD[c2];
       if (!d) continue;
       cnt++;
       if (d.getTime() === today.getTime()) hit = c2;
@@ -2803,7 +2989,7 @@ function twReadSheet_(sh) {
   }
   if (!best || (best.hit < 0 && best.prev < 0)) throw new Error('날짜 줄 또는 오늘 날짜 열을 못 찾음');
   var qCol = best.hit >= 0 ? best.hit : best.prev;   // 0-based
-  var qd = twDateOf_(top[best.row][qCol]);
+  var qd = twRowDates_(top[best.row], gubunCol, lastCol)[qCol];
 
   var leftW = Math.min(lastCol, Math.max(gubunCol, nameCol) + 1);
   var left = sh.getRange(1, 1, lastRow, leftW).getValues();

@@ -18,7 +18,13 @@
 - 시트 값 확인: Drive 커넥터 `download_file_content(..., exportMimeType="text/csv")` 는 **첫 탭(통합재고)만** 준다. xlsx 내보내기는 너무 커서 실패.
 - v3.17c(2026-12-17): "데일리 트리거가 또 없어짐" — 코드는 dailyStart 를 setDailyTrigger 때만 지운다. 트리거는 프로젝트+만든 사람에 붙어 프로젝트를 새로 만들면(Code.gs 본문 없어진 일과 같이) 사라짐. → `ensureDailyTrigger_`(메뉴 실행 · 자동 단계마다 없으면 다시 걸고 기록 탭에 남김) · 메뉴 `⏰ 자동 실행 상태 확인`(showAutoRunStatus).
 - v3.17d(2026-12-17): "입고예정이 없는데 시뮬에 잡힘"(H0002AA3 12 W2 10,000 · W3 6,200 — 원본은 12/16 실입고 2,484 · RTF 13,716 로 바뀜) — 시뮬은 재고모음 K-히디프 복사본으로 계산하고, 트리거가 없어 20시 가져오기가 안 돌아 옛 복사본 그대로. 시뮬 메뉴가 K 탭 A1 메모(마지막 가져오기)가 오늘이 아니면 묻기(`stockCopyStale_`).
-- 주의(2027년 1월): 원본 탭 이름이 `_26.01` 로 고정(`STOCK_JOBS`). 새해 탭이 생기면 srcTab/srcGid 를 바꿔야 한다.
+- v3.17e(2026-12-29): 2027 파일 연결 — 원본 목록 `STOCK_SRC`(해마다 {year,id,gid} 한 줄씩 더함):
+  K-메디 2027 `1mogVXEMAiiWl4LvVqoAR4f0RmW6KJ5F1cX7DqPCfN-A` gid 1912555739 · K-히디프(2027 HYU_Inventory) `1zHp-D6wxPhj36-s14Mp6WagLa2y5EtAX5eLsJXc0UE8` gid 963391381 ·
+  대만 메디 2027 `1vI_sN_bk_0GcWN4jcFNzzva2MmShzzWOAY40xIwbfs4` gid 1450445876 · 대만 히디프 2027 `1EpjuKi5ZGQuVOGLNKD7_2GGVPqKe_YcAoUWsa5e-7wI` gid 2051563363 ·
+  홍콩 메디 2027(새로) `1TRyI5z3-UThqoPIe20XqvX5l_7e_pnLF4bFQxBkfrAs` gid 456757532(탭 자사몰재고 · 대만 새 양식과 같음 → 통합재고 '홍콩 재고' 칸, 총합계 앞).
+  K 가져오기(importOne_): 날짜 칸은 그 해 파일에서(2026 날짜 = 2026 파일), 품목 줄은 오늘이 속한 해 파일 · 다른 해 칸은 마스터코드|구분으로 맞춤 · 날짜 행은 Date 로 씀.
+  대만 · 홍콩(twReadSrc_(이름)): 오늘 날짜 열 있는 파일(오늘 해 먼저) · 'MM/DD' 글자 날짜는 twRowDates_(첫 날짜 = 오늘과 가까운 해, 달이 줄면 다음 해).
+  2027 파일 K 탭 머리글(마스터코드 · 구분)은 직접 못 봄 — 가져오기 결과 '줄 맞춤 N/M' · A1 메모로 확인.
 
 
 ## 발주 실행판 (Apps Script 웹앱) — 사용자가 "실행판 · 품목 정보 · BOM · 발주" 얘기를 하면 이것
