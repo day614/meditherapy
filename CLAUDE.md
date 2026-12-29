@@ -26,6 +26,10 @@
   대만 · 홍콩(twReadSrc_(이름)): 오늘 날짜 열 있는 파일(오늘 해 먼저) · 'MM/DD' 글자 날짜는 twRowDates_(첫 날짜 = 오늘과 가까운 해, 달이 줄면 다음 해).
   2027 파일 K 탭 머리글(마스터코드 · 구분)은 직접 못 봄 — 가져오기 결과 '줄 맞춤 N/M' · A1 메모로 확인.
 
+- **재고시트 입고예정 자동 반영**(26년 K-메디 · K-히디프 원본 재고시트에 붙은 스크립트 — 메디 쪽 편집기 https://script.google.com/home/projects/1Om7djci1vxRMthn1cprITGi9E1XcgJtYL2mqGoLb9RktWreOrvyo0QHf/edit ·
+  히디프 쪽은 따로(같은 코드)) — 원본 `apps-script/stock-incoming/Code.gs`. 구매업무한판 `_실행판_지급`(예정 줄) → 재고시트 '입고 예정' / 'RTF(구매팀)' 줄.
+  v2(2026-12-29): 해마다 파일 `CONFIG[].files`({year,ss,gid}) — 27년 예정은 2027 파일 그 날짜 칸에(예전엔 26년 12/31 칸 + 메모). 파일 없는 해만 마지막 파일 마지막 칸 + 메모.
+  2027 파일 탭 모양(날짜 줄 · 코드 칸 · 구분 칸)은 스스로 찾음(결과 창에 행/열 표시). 26년 시트 스크립트만 돌림(2027 파일엔 넣지 않음).
 
 ## 발주 실행판 (Apps Script 웹앱) — 사용자가 "실행판 · 품목 정보 · BOM · 발주" 얘기를 하면 이것
 - 웹앱 URL: https://script.google.com/a/meditherapy.co.kr/macros/s/AKfycbxDxIa0VfBSUfkBhfSVsLb4S2udMPkWFE8Viu1FpDcolSvL42bHTKwE2d3dnqAvnt_nWw/exec
