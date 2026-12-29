@@ -8916,6 +8916,7 @@ function dateSlots_(steps, cfg, mode) {
       }
       if (!p.vendor && !confirm("업체 없이 프로젝트만 등록합니다. 업체는 나중에 건 상세의 [업체 추가]로 넣으면 이 줄에 채워집니다. 등록할까요?")) return;
       if (rq.reqBy || rq.dept) rq.reqAt = p.reqAt || todayIso();
+      rq._gwpChk = "new"; rq._rbNew = String((DATA && DATA.me) || "").split("@")[0] + " " + todayIso();      // f881: 실행판 등록도 [확인]까지 NEW
       // 사양 · 목표 단가는 구성별 칸으로(첫 샘플의 구성 — 없으면 '기본')
       var OP = nsOpts(), opN = OP.filter(function (o) { return Object.keys(o).length; });
       if (opN.length > 1 || (opN.length === 1 && opN[0].name)) {      // f877: 안이 있으면 안마다(GWP 가져오기와 같은 칸)
@@ -9823,6 +9824,9 @@ function dateSlots_(steps, cfg, mode) {
   // f829: 새로 가져온 건은 '_gwpChk'=new — 구매 담당자 누군가 [확인]을 누를 때까지 NEW (담당자 · 업체를 넣어도 남는다)
   function gwpBadge(r) {
     var R0 = sInfo(r, "req"), gw = R0._gwp || (r.pending && /GWP /.test(String(r.note || "")) ? "가져오는 중" : "");
+    // f881(담당자: 실행판에서 등록한 건은 왜 NEW 가 안 뜸): 실행판 [신규 프로젝트 등록]도 '_rbNew'(누가 · 언제) + '_gwpChk'=new — [확인]까지 NEW
+    if (!gw && R0._rbNew) return R0._gwpChk === "new" ? ' <span class="gwpbadge new" title="실행판에서 새로 등록한 프로젝트(' + esc(R0._rbNew) + ') — 프로젝트를 열어 [확인]을 누르면 사라집니다">NEW</span>' : "";
+    if (!gw && r.pending) return ' <span class="gwpbadge new" title="등록하는 중">NEW</span>';
     if (!gw) return "";
     if (R0._gwpChk) return R0._gwpChk === "new" ? ' <span class="gwpbadge new" title="GWP 대시보드에서 가져온 새 요청(' + esc(gw) + ') — 프로젝트를 열어 [확인]을 누르면 사라집니다">NEW</span>' : "";
     var own = (r.owners || [r.owner]).some(function (o) { return o && o !== "미지정"; });
@@ -10091,7 +10095,7 @@ function dateSlots_(steps, cfg, mode) {
   }
   function spGwpChkBox(row) {      // f829: 가져온 새 요청 확인
     if (!row || !row.projKey || sInfo(row, "req")._gwpChk !== "new") return "";
-    return '<div class="gwpnew"><b>GWP 에서 새로 가져온 요청</b> — 내용을 보고 [확인]을 누르면 목록의 NEW 가 사라집니다(누가 눌러도 모두에게서 사라짐) ' +
+    return '<div class="gwpnew"><b>' + (sInfo(row, "req")._gwp ? "GWP 에서 새로 가져온 요청" : "실행판에서 새로 등록한 프로젝트" + (sInfo(row, "req")._rbNew ? " (" + esc(sInfo(row, "req")._rbNew) + ")" : "")) + '</b> — 내용을 보고 [확인]을 누르면 목록의 NEW 가 사라집니다(누가 눌러도 모두에게서 사라짐) ' +
       (DATA && DATA.canEdit === false ? "" : '<button type="button" class="btn btn-sm" data-gwpchkok="' + esc(row.id) + '">확인</button>') + "</div>";
   }
   document.addEventListener("click", function (e) {
