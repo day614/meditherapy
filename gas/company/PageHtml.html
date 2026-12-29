@@ -791,6 +791,11 @@
   .reqadd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
   .reqadd label { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-2); }
   .reqadd label.wide { flex: 1 1 190px; }
+  .reqadd.vaddgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .9fr) minmax(0, 1.15fr); gap: 8px 12px; align-items: center; }
+  .reqadd.vaddgrid label { min-width: 0; white-space: nowrap; }
+  .reqadd.vaddgrid label > input, .reqadd.vaddgrid label > select { flex: 1 1 auto; min-width: 0; width: auto; }
+  .reqadd.vaddgrid datalist { display: none; }
+  .reqadd.vaddgrid #sqAdd { justify-self: end; }
   .reqadd input { border: 1px solid var(--line); background: var(--surface-2); border-radius: 7px;
                   padding: 4px 8px; font-size: 13px; color: var(--ink); min-width: 0; width: 130px; }
   .reqadd label.wide input { flex: 1 1 auto; width: auto; }
@@ -11636,8 +11641,8 @@ function dateSlots_(steps, cfg, mode) {
         (row.reqN || 0) + "회차" + (row.picked ? " · 채택 " + esc(row.picked) : "")) + "</span></div>" +
       '<div class="vgroups">' + groups + "</div>" +
 
-      '<div class="fld vaddbox"><span class="lbl">＋ 업체 추가 <em>새 업체에 샘플을 요청하면 시트에 줄이 하나 붙습니다</em></span>' +
-        '<div class="reqadd">' +
+      '<div class="fld vaddbox"><span class="lbl">＋ 업체 추가 <em>새 업체에 샘플을 요청하면 시트에 줄이 하나 붙습니다</em> <button type="button" class="btn-quiet btn-sm" data-slist="1" style="float:right;margin-top:-3px" title="구성 · 사양 · 구분 칸에서 고를 목록을 직접 정합니다">목록 고치기</button></span>' +
+        '<div class="reqadd vaddgrid">' +      // f882(담당자: 공간 활용이 왜 이 모양) — 세 줄을 한 격자(4칸)로
           '<label class="wide">업체 <input type="text" id="sqVendor" placeholder="업체명"></label>' +
           '<label>요청일 <input type="date" id="sqReq" value="' + today_() + '"></label>' +
           '<label>수량 <input type="text" id="sqQty" value="' + esc(lastQ.qty || "") + '" placeholder="수량"></label>' +
@@ -11649,16 +11654,11 @@ function dateSlots_(steps, cfg, mode) {
               LB.map(function (x) { return '<option value="' + esc(x) + '"' + (x === v0 ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("") +
               '<option value="__other">직접 입력…</option></select></label>';
           })() +
-        "</div>" +
-        '<div class="reqadd">' +
           '<label class="wide">구성 ' + (slistSel('id="sqMake"', "make", lastQ.make || "") || '<input type="text" id="sqMake" list="sqMakeL" value="' + esc(lastQ.make || "") + '" placeholder="예: 용기 · 튜브 · 캡">') + "</label>" +
           '<label>샘플안 <input type="text" id="sqOpt" value="" placeholder="예: A · 벨벳 (없으면 비움)" title="한 업체에 여러 안을 보낼 때 — 견적 비교에 안마다 열"></label>' +
           '<label class="wide">사양 ' + (slistSel('id="sqSpec"', "spec", lastQ.spec || "") || '<input type="text" id="sqSpec" list="sqSpecL" value="' + esc(lastQ.spec || "") + '" placeholder="예: 개발 · 소싱 · 색사출">') + "</label>" +
           '<label class="wide">구분 ' + (slistSel('id="sqKind"', "kind", lastQ.kind || row.kind || "") || '<input type="text" id="sqKind" list="sqKindL" value="' + esc(lastQ.kind || row.kind || "") + '" placeholder="예: 제안용 · 디자인샘플 · CT용">') + "</label>" +
           sampleOpts("sqMakeL", "make") + sampleOpts("sqSpecL", "spec") + sampleOpts("sqKindL", "kind") +
-          '<button type="button" class="btn-quiet btn-sm" data-slist="1" title="구성 · 사양 · 구분 칸에서 고를 목록을 직접 정합니다">목록 고치기</button>' +
-        "</div>" +
-        '<div class="reqadd">' +
           '<label class="wide">비고 <input type="text" id="sqNote" placeholder="이번 요청 메모"></label>' +
           '<label class="wide">링크 <input type="text" id="sqLink" placeholder="https://… (여러 개는 띄어쓰기로)"></label>' +
           '<button class="btn btn-sm btn-solid" type="button" id="sqAdd">+ 업체 추가</button>' +
