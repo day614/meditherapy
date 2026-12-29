@@ -5217,7 +5217,7 @@ function dateSlots_(steps, cfg, mode) {
    */
   /** f214: 변경 원인 — 사유 앞 [분류](원인 고르기로 적은 것) · 없으면 사유 낱말 · 날짜 방향으로 짐작(guess) */
   function stCause(why, d) {
-    var w = String(why || ""), m = /^\[([^\]|]+)(?:\|요청 (\d{4}-\d{2}-\d{2}))?\]/.exec(w), base = "", guess = false, req = m && m[2] ? m[2] : "";
+    var w = String(why || ""), m = /^\[([^\]|]+)((?:\|[^\]|]*)*)\]/.exec(w), base = "", guess = false, rqm = m && /\|요청 (\d{4}-\d{2}-\d{2})/.exec(m[2] || ""), req = rqm ? rqm[1] : "";
     var LEG = { "우리 요청 · 미룸": "ours", "우리 요청 · 당김": "ours", "업체가 당겨 줌": "vend", "사급 자재 지연": "mat", "업체 사정": "vend", "우리 요청": "ours", "사급 자재": "mat", "품질 · 재작업": "qual", "일정 정리 · 오타": "tidy" };
     if (m && LEG[m[1]]) base = LEG[m[1]];
     else {
@@ -5245,9 +5245,11 @@ function dateSlots_(steps, cfg, mode) {
     var cs = [], prevTo = base || "";
     log.forEach(function (x, i) {
       var from = x[1] || (i === 0 ? base : prevTo), to = x[2]; if (to) prevTo = to;
+      var lm = /^\[[^\]]*\|줄 (\d{4}-\d{2}-\d{2})>(\d{4}-\d{2}-\d{2})/.exec(String(x[3] || "")), mid = false;      // f884: 중간 줄만 당긴 변경
+      if (lm && (!from || !to || from === to)) { from = lm[1]; to = lm[2]; mid = true; }
       if (!from || !to || from === to) return;
       var dd = stDays(from, to), cz = stCause(x[3], dd);
-      cs.push({ at: x[0], from: from, to: to, d: dd, why: String(x[3] || "").replace(/^\[[^\]]+\]\s*/, ""), who: x[5] || "", c: cz, first: i === 0 && !x[1], short: cz.req && cz.k === "pullr" ? Math.max(0, stDays(cz.req, to)) : null });
+      cs.push({ at: x[0], from: from, to: to, d: dd, why: String(x[3] || "").replace(/^\[[^\]]+\]\s*/, ""), who: x[5] || "", c: cz, first: i === 0 && !x[1], mid: mid, short: cz.req && cz.k === "pullr" ? Math.max(0, stDays(cz.req, to)) : null });
     });
     var etaL = eta0;
     log.forEach(function (x) { if (x[2]) etaL = x[2]; });
@@ -5262,7 +5264,7 @@ function dateSlots_(steps, cfg, mode) {
       if (c.c.k === "tidy") return;
       if (c.d > 0) { e.push++; e.pushD += c.d; } else { e.pull++; e.pullD += -c.d; }
       var z = e.cz[c.c.k] = e.cz[c.c.k] || { n: 0, d: 0, g: 0, kept: 0, kn: 0 }; z.n++; z.d += Math.abs(c.d); if (c.c.guess) z.g++;
-      if (c.c.k === "pullr" && (full || r.closed)) { z.kn++; if (full && full <= stAdd(c.to, grace)) z.kept++; }      // 당겨 달라고 한 날에 받았나(협조)
+      if (c.c.k === "pullr" && !c.mid && (full || r.closed)) { z.kn++; if (full && full <= stAdd(c.to, grace)) z.kept++; }      // 당겨 달라고 한 날에 받았나(협조)
       if (c.short != null) { z.rq = (z.rq || 0) + 1; z.rqS = (z.rqS || 0) + c.short; }      // f216: 요청한 날 대비 못 미친 일수
     });
     var top = Object.keys(e.cz).sort(function (a, b) { return e.cz[b].d - e.cz[a].d; })[0]; e.main = top || "";
@@ -19089,17 +19091,24 @@ function dateSlots_(steps, cfg, mode) {
     var b = (before || []).filter(isE), a = (after || []).filter(isE);
     return etaShiftD(b.map(d), a.map(d), b, a);
   }
+  var ETA_EARLY = false, ETA_MOV = null;      // ETA_MOV = [원래 날짜, 당긴 날짜] — 가장 많이 당긴 줄      // f884: 이번 변경에서 앞당겨진 예정 줄이 하나라도 있나(마지막 날짜가 그대로거나 늦어져도) — 사유 창의 요청일 칸
   function etaShiftD(bd, ad, bL, aL) {
     var bs = (bd || []).filter(String).slice().sort(), as = (ad || []).filter(String).slice().sort();
+    ETA_EARLY = false; ETA_MOV = null;
+    var mv = function (o, n) { if (n < o) { ETA_EARLY = true; if (!ETA_MOV || stDays(o, n) < stDays(ETA_MOV[0], ETA_MOV[1])) ETA_MOV = [o, n]; } };
+    if (bL && aL) { var pe = {}; bL.forEach(function (L) { if (L.lineId) pe[L.lineId] = String(L.date).slice(0, 10); }); aL.forEach(function (L) { var o = L.lineId && pe[L.lineId], n = String(L.date).slice(0, 10); if (o) mv(o, n); else { var nx = bs.filter(function (x) { return x >= n; })[0]; if (nx) mv(nx, n); } }); }      // 새로 나눈 줄이 앞 날짜여도 당김
+    if (!(bL && aL) && bs.length === as.length) for (var j = 0; j < bs.length; j++) mv(bs[j], as[j]);
     if (bs.length && as.length && bs[bs.length - 1] !== as[as.length - 1]) return stDays(bs[bs.length - 1], as[as.length - 1]);
     var best = 0, take = function (x, y) { var v = stDays(x, y); if (Math.abs(v) > Math.abs(best)) best = v; };
     if (bL && aL) { var pb = {}; bL.forEach(function (L) { if (L.lineId) pb[L.lineId] = String(L.date).slice(0, 10); }); aL.forEach(function (L) { var o = L.lineId && pb[L.lineId]; if (o && o !== String(L.date).slice(0, 10)) take(o, String(L.date).slice(0, 10)); }); }
-    if (!best) for (var i = 0; i < Math.min(bs.length, as.length); i++) if (bs[i] !== as[i]) take(bs[i], as[i]);
+    if (!best && bs.length === as.length) for (var i = 0; i < bs.length; i++) if (bs[i] !== as[i]) take(bs[i], as[i]);
+    if (!best && ETA_MOV) best = stDays(ETA_MOV[0], ETA_MOV[1]);      // 줄을 나눠 앞 날짜를 새로 넣은 경우
     return best;
   }
   function etaLastOf(lines) { var L = (lines || []).filter(function (x) { return x.kind === "예정" && x.date; }).map(function (x) { return String(x.date).slice(0, 10); }).sort(); return L.length ? L[L.length - 1] : ""; }
   function etaWhyPick(row, dDays, done) {
     var old = $("etawhy"); if (old) old.remove();
+    var early = ETA_EARLY, mov = ETA_MOV;      // f884: 중간 줄만 당겼거나 줄을 나눠 앞 날짜를 넣은 경우도 요청일을 묻는다
     var dir = dDays > 0 ? "late" : dDays < 0 ? "early" : "";
     var ov = document.createElement("div"); ov.className = "nsov"; ov.id = "etawhy";
     var opt1 = function (c) { return '<label class="ewopt"><input type="radio" name="ewc" value="' + c[0] + '"><b>' + esc(c[1]) + "</b><small>" + esc(c[2]) + "</small></label>"; };
@@ -19115,7 +19124,7 @@ function dateSlots_(steps, cfg, mode) {
       if (c === "ours") m = dDays < 0 ? "→ 분석: 우리 당김 요청 · 업체 협조" : dDays > 0 ? "→ 분석: 우리 요청으로 미룸" : "";
       else if (c === "vend") m = dDays < 0 ? "→ 분석: 업체가 먼저 당겨 줌" : dDays > 0 ? "→ 분석: 업체 사정으로 밀림" : "";
       else if (c === "tidy") m = "→ 분석에서 뺍니다";
-      $("ew-mean").textContent = m; $("ew-reqw").hidden = !(c === "ours" && dDays < 0);
+      $("ew-mean").textContent = m; $("ew-reqw").hidden = !(c === "ours" && (dDays < 0 || early));
     };
     ov.addEventListener("change", function (e) { if (e.target.name === "ewc") mean(); });
     document.body.appendChild(ov);
@@ -19125,8 +19134,10 @@ function dateSlots_(steps, cfg, mode) {
       if (e.target.id === "ew-ok") {
         var c = (ov.querySelector("input[name=ewc]:checked") || {}).value, t = String($("ew-t").value || "").trim();
         if (!c) { $("ew-msg").textContent = "이유를 하나 골라 주세요"; return; }
-        var lab = ST_CAUSE.filter(function (x) { return x[0] === c; })[0][1], rq = c === "ours" && dDays < 0 ? String(($("ew-req") || {}).value || "") : "";
-        ov.remove(); done(("[" + lab + (rq ? "|요청 " + rq : "") + "] " + t).trim().slice(0, 500));
+        var lab = ST_CAUSE.filter(function (x) { return x[0] === c; })[0][1], rq = c === "ours" && (dDays < 0 || early) ? String(($("ew-req") || {}).value || "") : "";
+        // f884: 마지막 예정일은 그대로이고 중간 줄만 당겼으면 변경이력(마지막 예정일 기준)엔 안 보이므로 그 줄 날짜를 사유에 같이 남긴다 — 공급 분석이 읽음
+        var mvT = c !== "tidy" && early && mov ? "|줄 " + mov[0] + ">" + mov[1] : "";
+        ov.remove(); done(("[" + lab + (rq ? "|요청 " + rq : "") + mvT + "] " + t).trim().slice(0, 500));
       }
     });
     ov.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.id === "ew-t") { e.preventDefault(); $("ew-ok").click(); } if (e.key === "Escape") $("ew-no").click(); });
