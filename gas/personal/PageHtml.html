@@ -5631,7 +5631,7 @@ function dateSlots_(steps, cfg, mode) {
       (vs.map(function (a) {
         var z = function (k, sign) { return a["c_" + k] ? a["c_" + k] + "회 <small>(" + sign + a["cd_" + k] + "일)</small>" : "-"; };
         var pr = a.cz && a.cz.pullr;
-        return "<tr><td>" + esc(a.v) + "</td>" + cells(a) + '<td class="num' + (a.c_vend ? " stlow" : "") + '">' + z("vend", "+") + '</td><td class="num">' + z("ours", "+") + '</td><td class="num">' + (pr && pr.n ? pr.n + "회 <small>(−" + pr.d + "일" + (pr.kn ? " · 지킴 " + pr.kept + "/" + pr.kn : "") + ")</small>" : "-") + '</td><td class="num">' + z("pulle", "−") + "</td></tr>";
+        return "<tr><td>" + esc(a.v) + "</td>" + cells(a) + '<td class="num' + (a.c_vend ? " stlow" : "") + '">' + z("vend", "+") + '</td><td class="num">' + z("ours", "+") + '</td><td class="num">' + (pr && pr.n ? pr.n + "회 <small>(−" + pr.d + "일" + (pr.kn ? " · 지킴 " + pr.kept + "/" + pr.kn : "") + ")" + (pr.rq ? '<br><span title="당겨 달라고 한 날짜를 적은 ' + pr.rq + '회 — 업체가 맞춘 날이 요청일보다 평균 며칠 늦었나(0 = 요청한 날 맞춤)">요청일 대비 ' + (pr.rqS ? "평균 " + (pr.rqS / pr.rq).toFixed(1) + "일 늦음" : "모두 맞춤") + " (" + pr.rq + "회)</span>" : "") + "</small>" : "-") + '</td><td class="num">' + z("pulle", "−") + "</td></tr>";
       }).join("") || '<tr><td colspan="14" class="empty">없음</td></tr>') + "</tbody>";
 
     // 입고목표를 못 지킨 건 · 일정을 바꾼 건 — f214: 기준 입고목표 · 밀림/당김 · 주된 원인 · 누르면 변경 이력(사유 · 누가)
