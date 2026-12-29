@@ -10716,7 +10716,10 @@ function dateSlots_(steps, cfg, mode) {
 
       '<div class="fld vaddbox"><span class="lbl">＋ 업체 추가 <em>새 업체에 샘플을 요청하면 시트에 줄이 하나 붙습니다</em> <button type="button" class="btn-quiet btn-sm" data-slist="1" style="float:right;margin-top:-3px" title="구성 · 사양 · 구분 칸에서 고를 목록을 직접 정합니다">목록 고치기</button></span>' +
         '<div class="reqadd vaddgrid">' +      // f882(담당자: 공간 활용이 왜 이 모양) — 세 줄을 한 격자(4칸)로
-          '<label class="wide">업체 <input type="text" id="sqVendor" placeholder="업체명"></label>' +
+          // f885(담당자: 업체 칸에 '우성플라테 · 우성플라테크성' 이 뜸 — 시트엔 없고 브라우저가 예전에 친 글자를 띄운 것): 브라우저 기록 끄고 시트에 쓰인 업체명만
+          '<label class="wide">업체 <input type="text" id="sqVendor" placeholder="업체명" autocomplete="off" list="sqVendorAL"></label>' +
+          (function () { var seen = {}, L = []; ((DATA && DATA.rows) || []).forEach(function (r) { (r.vendors || []).forEach(function (g) { var v = String(g.name || "").trim(); if (v && v !== "업체 미정" && !seen[v]) { seen[v] = 1; L.push(v); } }); }); L.sort(function (x, y) { return x.localeCompare(y, "ko"); });
+            return '<datalist id="sqVendorAL">' + L.map(function (v) { return '<option value="' + esc(v) + '">'; }).join("") + "</datalist>"; })() +
           '<label>요청일 <input type="date" id="sqReq" value="' + today_() + '"></label>' +
           '<label>수량 <input type="text" id="sqQty" value="' + esc(lastQ.qty || "") + '" placeholder="수량"></label>' +
           '<label>전달예정 * <input type="date" id="sqPlan" required></label>' +
