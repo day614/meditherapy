@@ -581,7 +581,7 @@
   .lntab th { text-align: left; font-weight: 600; padding: 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   .lntab td { padding: 3px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   .lntab input, .lntab select { font: inherit; font-size: 12px; padding: 4px 4px; border: 1px solid var(--line-strong); border-radius: 6px; width: 100%; min-width: 0; box-sizing: border-box; }
-  .lntab td.k { width: 78px; } .lntab td.d { width: 128px; } .lntab td.q { width: 80px; } .lntab td.a { width: 110px; } .lntab td.p { width: 82px; } .lntab td.x { width: 28px; text-align: center; }
+  .lntab td.k { width: 104px; } .lntab td.k select { width: 100%; } .lntab .lnmade { display: flex !important; align-items: center; gap: 4px; } .lntab .lnmade input { margin: 0; width: auto !important; flex: none; } .lntab td.d { width: 128px; } .lntab td.q { width: 80px; } .lntab td.a { width: 110px; } .lntab td.p { width: 82px; } .lntab td.x { width: 28px; text-align: center; }
   .lntab tr.kin td { background: color-mix(in srgb, var(--ok) 8%, var(--surface)); }
   .lntab tr.kpre td { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
   .lntab tr.kch td.c select { border-color: var(--primary); font-weight: 600; }
@@ -5963,7 +5963,7 @@ function dateSlots_(steps, cfg, mode) {
   function lnDiscard_() { LN.dirty = false; LN.id = ""; }
   function lnSaveLeave_(row, lines, again) {
     var send = lnSendOf(lines), why = "";
-    if (etaChanged((LN_CACHE[row.id] || {}).lines || [], send)) { var b0 = etaLastOf((LN_CACHE[row.id] || {}).lines), a0 = etaLastOf(send); why = etaWhyTake(row, b0 && a0 ? stDays(b0, a0) : 0, function () { if (lnSaveLeave_(row, lines, again) && again) again(); }); if (why === null) return false; }
+    if (etaChanged((LN_CACHE[row.id] || {}).lines || [], send)) { why = etaWhyTake(row, etaShift((LN_CACHE[row.id] || {}).lines, send), function () { if (lnSaveLeave_(row, lines, again) && again) again(); }); if (why === null) return false; }
     var snap = { row: row, send: send, why: why };
     LN.dirty = false; LN.again = false;
     if (LN.saving) LN_PEND[row.id] = snap; else lnSaveBg(snap);
@@ -7997,7 +7997,7 @@ function dateSlots_(steps, cfg, mode) {
       var why = "";
       // 지금 보이는 입고예정(예정 줄이 없는 건은 등록 때 입고목표로 채운 값)과 달라지면 사유를 받는다
       var wasDates = splitDates(normDateList(was, row)).map(function (t) { var d = resolveYmd(t, row); return d ? d.y + "-" + pad2(d.m) + "-" + pad2(d.d) : ""; }).filter(String).sort().join(",");
-      if (etaChanged(cache.lines || [], send) || (wasDates && wasDates !== dates.join(","))) { var wl = wasDates.split(",").filter(String).sort().pop() || etaLastOf(cache.lines), nl = dates.slice().filter(String).sort().pop() || etaLastOf(send); why = etaWhyTake(row, wl && nl ? stDays(wl, nl) : 0, function () { done = false; finish(true); }); if (why === null) { renderBoard(); return; } }
+      if (etaChanged(cache.lines || [], send) || (wasDates && wasDates !== dates.join(","))) { var sh = wasDates ? etaShiftD(wasDates.split(","), dates) : 0; why = etaWhyTake(row, sh || etaShift(cache.lines, send), function () { done = false; finish(true); }); if (why === null) { renderBoard(); return; } }
       touched();
       row.eta = etaFromLines(lines);
       renderBoard();
@@ -8483,10 +8483,10 @@ function dateSlots_(steps, cfg, mode) {
     var nsOpt0 = (pre && pre.opts) || (nsDraft && nsDraft.opts) || [{ name: "", tprice: RQ0.tprice || "", size: RQ0.size || "", material: RQ0.material || "", color: RQ0.color || "", pack: RQ0.pack || "" }];
     var nsOptBlk = function (o, i) {
       o = o || {};
-      return '<div class="full nsopt" data-nsopt="1" style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:2px 0 6px"><div class="spform">' +
+      return '<div class="full nsopt" data-nsopt="1" style="grid-column:1/-1;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:2px 0 6px"><div class="spform">' +
         '<label><span>안 이름</span><input type="text" data-nsof="name" value="' + esc(o.name || "") + '" placeholder="' + (i ? String.fromCharCode(65 + i) + "안" : "안이 하나면 비워도 됨 (예: A안)") + '"></label>' +
         NSO_F.map(function (x) { var v = o[x[0]] || ""; return x[2] === "area" ? '<label class="full"><span>' + esc(x[1]) + '</span><textarea data-nsof="' + x[0] + '" rows="' + areaRows(v, 2) + '" data-autogrow="1">' + esc(v) + "</textarea></label>" : '<label><span>' + esc(x[1]) + '</span><input type="text" data-nsof="' + x[0] + '" value="' + esc(v) + '"></label>'; }).join("") +
-        (i ? '<div class="full" style="text-align:right"><button type="button" class="btn-quiet btn-sm" data-nsoptdel="1">이 안 빼기</button></div>' : "") +
+        (i ? '<div class="full" style="grid-column:1/-1;text-align:right"><button type="button" class="btn-quiet btn-sm" data-nsoptdel="1">이 안 빼기</button></div>' : "") +
         "</div></div>";
     };
     var nsOpts = function () {
@@ -8498,7 +8498,7 @@ function dateSlots_(steps, cfg, mode) {
       '<p class="nghelp" style="margin:-4px 0 10px">제작 요청서 — 기본정보 · 수량 · 일정 · 납품을 먼저 적습니다. 업체가 정해졌으면 아래 [첫 샘플 요청]도. [임시 저장]은 이 브라우저에 남겨 두고 이어서 씁니다.' + (nsDraft && !pre ? ' <b>임시 저장한 내용을 불러왔습니다(' + esc(nsDraft.at || "") + ").</b>" : "") + "</p>" +
       sec("기본 정보", "", nsF("brand") + nsF("name").replace('<label class="full">', '<label class="w2">') + rqF("dept", "요청부서", "", 1) + rqF("reqBy", "요청 담당자") + nsF("reqAt") + nsF("code") + nsF("owner") + rqF("purpose", "제작 목적 · 행사 (용도 · 행사명 · 프로모션 · 증정 조건)", "area")) +
       sec("수량", "", rqF("tqty", "목표(예상) 수량")) +
-      sec("안 · 사양 · 목표 단가", "안이 여럿이면 [+ 안 추가] — A안 · B안마다 사양 · 목표 단가. GWP 처럼 요청 정보의 구성품(안)으로 들어가고, 샘플 요청 · 견적 비교에서 안을 고릅니다", '<div class="full" id="nsOpts">' + nsOpt0.map(nsOptBlk).join("") + '</div><div class="full"><button type="button" class="btn-quiet btn-sm" id="nsOptAdd">+ 안 추가</button></div>') +
+      sec("안 · 사양 · 목표 단가", "안이 여럿이면 [+ 안 추가] — A안 · B안마다 사양 · 목표 단가. GWP 처럼 요청 정보의 구성품(안)으로 들어가고, 샘플 요청 · 견적 비교에서 안을 고릅니다", '<div class="full" id="nsOpts" style="grid-column:1/-1">' + nsOpt0.map(nsOptBlk).join("") + '</div><div class="full" style="grid-column:1/-1"><button type="button" class="btn-quiet btn-sm" id="nsOptAdd">+ 안 추가</button></div>') +
       sec("출시 · 리드타임", "출시 예정일에서 거꾸로 — 언제까지 입고 · 발주해야 하는지 아래에 바로 계산", rqF("launch", "출시 예정일", "date") + rqF("massLead", "양산 리드타임(일) — 발주 → 입고") + rqF("prepDays", "입고 → 출시 준비(일)") + '<div class="full" id="nsBack"></div>') +
       sec("일정 · 납품", "예정일 — 일정 탭에서 실제와 비교", rqF("wantPo", "희망 발주일", "date") + rqF("wantMass", "양산 완료 희망일", "date") + rqF("wantIn", "희망 납품(입고)일", "date") + rqF("pickBy", "업체 선정 목표일", "date") + rqF("designAt", "디자인 확정 예정일", "date")) +
       sec("첫 샘플 요청 (선택)", "업체가 정해졌으면 — 비우면 업체 없이 프로젝트만 등록, 업체는 나중에 [업체 추가]", nsF("vendor") + nsF("qty") + nsF("planAt") + nsF("make") + nsF("spec") + nsF("kind") + nsF("note")) +
@@ -19082,6 +19082,21 @@ function dateSlots_(steps, cfg, mode) {
     etaWhyPick(row, dDays, function (w) { ETA_WHY[row.id] = w; try { rerun(); } finally { delete ETA_WHY[row.id]; } });
     return null;
   }
+  /** f879(담당자: 일정 당기면 언제는 요청일을 묻고 언제는 안 물음 — 마지막 예정일만 봐서 중간 줄을 당기면 0일): 바뀐 날수 = 마지막 예정일이 바뀌었으면 그 차이,
+   *  아니면 같은 줄(줄ID)끼리 바뀐 것 중 가장 큰 것 · 줄ID 가 없으면 날짜 순서끼리 */
+  function etaShift(before, after) {
+    var d = function (L) { return String(L.date || "").slice(0, 10); }, isE = function (L) { return L.kind === "예정" && d(L); };
+    var b = (before || []).filter(isE), a = (after || []).filter(isE);
+    return etaShiftD(b.map(d), a.map(d), b, a);
+  }
+  function etaShiftD(bd, ad, bL, aL) {
+    var bs = (bd || []).filter(String).slice().sort(), as = (ad || []).filter(String).slice().sort();
+    if (bs.length && as.length && bs[bs.length - 1] !== as[as.length - 1]) return stDays(bs[bs.length - 1], as[as.length - 1]);
+    var best = 0, take = function (x, y) { var v = stDays(x, y); if (Math.abs(v) > Math.abs(best)) best = v; };
+    if (bL && aL) { var pb = {}; bL.forEach(function (L) { if (L.lineId) pb[L.lineId] = String(L.date).slice(0, 10); }); aL.forEach(function (L) { var o = L.lineId && pb[L.lineId]; if (o && o !== String(L.date).slice(0, 10)) take(o, String(L.date).slice(0, 10)); }); }
+    if (!best) for (var i = 0; i < Math.min(bs.length, as.length); i++) if (bs[i] !== as[i]) take(bs[i], as[i]);
+    return best;
+  }
   function etaLastOf(lines) { var L = (lines || []).filter(function (x) { return x.kind === "예정" && x.date; }).map(function (x) { return String(x.date).slice(0, 10); }).sort(); return L.length ? L[L.length - 1] : ""; }
   function etaWhyPick(row, dDays, done) {
     var old = $("etawhy"); if (old) old.remove();
@@ -19324,7 +19339,7 @@ function dateSlots_(steps, cfg, mode) {
     if (bad.length) { var m = $("lnmsg"); if (m) m.textContent = "지급월 · 금액이 빈 줄이 있습니다."; return; }
     var send = lnSendOf(LN.lines);
     var why = "";
-    if (etaChanged((LN_CACHE[row.id] || {}).lines || [], send)) { var b1 = etaLastOf((LN_CACHE[row.id] || {}).lines), a1 = etaLastOf(send); why = etaWhyTake(row, b1 && a1 ? stDays(b1, a1) : 0, function () { lnSave(row); }); if (why === null) return; }
+    if (etaChanged((LN_CACHE[row.id] || {}).lines || [], send)) { why = etaWhyTake(row, etaShift((LN_CACHE[row.id] || {}).lines, send), function () { lnSave(row); }); if (why === null) return; }
     var sig = lnSig(LN.lines), rid = row.id, tries = 0, op = opId(), cfx = 0;   // 자동 재전송도 같은 요청 번호 — 새 줄이 두 번 들어가지 않게
     LN.saving = true; LN.again = false; LN.dirty = false;
     var baseL = lnBase(rid), snapL = lnRowSnap(row);          // f191: 목록 숫자를 바로(서버 응답 전) — 실패하면 되돌린다
