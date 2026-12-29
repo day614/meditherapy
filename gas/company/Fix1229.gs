@@ -75,3 +75,36 @@ function fix1229a_() {
   try { apiSampleViewsRebuild(); } catch (eV) { /* 보기 탭은 다음 저장 때 */ }
   P.setProperty('rb.fix1229a', 'done ' + new Date().toISOString() + ' 줄 ' + nRow + ' · 프로젝트 ' + Object.keys(pks).length + ' · 진행기록 ' + nNote + ' · 견적 ' + nQ + ' · GWP열쇠 ' + nG + (err.length ? ' · 오류 ' + err.join(' / ') : ''));
 }
+
+/**
+ * f887 1회(2026-12-29 담당자 "구매 포털에 이거 추가해"): 2027 재고 시트 5개를 구매 포털 링크 표에 — 재고 묶음(미국 JSL 재고) 바로 아래에
+ *  A~E 칸만 줄을 밀어 넣는다(업체 담당 표 G~I 는 그대로). 같은 시트 주소가 이미 있으면 건너뜀. 결과 속성 rb.fix1229b
+ */
+// RB_FIX1229B(이름 · 주소 · 관리주체 · 비고) 는 Fix1229Links.gs — 회사 시트 주소라 저장소에 안 올림
+function fix1229b_() {
+  var Pp = PropertiesService.getScriptProperties();
+  if (Pp.getProperty('rb.fix1229b') || !deployedBuildOk_()) return;
+  Pp.setProperty('rb.fix1229b', 'start ' + new Date().toISOString());
+  var lock = LockService.getScriptLock(); waitLock_(lock, 30000);
+  var added = [];
+  if (typeof RB_FIX1229B === 'undefined') { Pp.setProperty('rb.fix1229b', 'skip 목록 없음'); return; }
+  try {
+    var sh = portalSheet_(true), P = portalRead_(), have = {};
+    P.links.forEach(function (l) { var m = /\/d\/([\w-]+)/.exec(l.url || ''); if (m) have[m[1]] = 1; });
+    var todo = RB_FIX1229B.filter(function (x) { return !have[/\/d\/([\w-]+)/.exec(x[1])[1]]; });
+    if (todo.length) {
+      var at = 0; P.links.forEach(function (l) { if (!at && l.name === '미국 JSL 재고') at = l.row + 1; });
+      if (!at) P.links.forEach(function (l) { if (!at && /재고모음/.test(l.name)) at = l.row; });
+      if (!at) at = P.adminRow || (P.last + 1);
+      sh.getRange(at, 1, todo.length, 5).insertCells(SpreadsheetApp.Dimension.ROWS);      // A~E 만 밀기
+      todo.forEach(function (x, i) {
+        sh.getRange(at + i, 1).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(x[0]).setLinkUrl(x[1]).build());
+        var rr = sh.getRange(at + i, 2, 1, 2); rr.setNumberFormat('@'); rr.setValues([[x[2], x[3]]]);
+        added.push(x[0]);
+      });
+    }
+  } finally { try { lock.releaseLock(); } catch (eL) { /* 넘어간다 */ } }
+  try { cacheDrop_(RB_PORTAL_CK); cacheDrop_(RB_PORTAL_ALL); } catch (eC) { /* 넘어간다 */ }
+  if (added.length) { try { appendHist_([{ kind: '설정', item: '구매 포털 링크 추가', after: added.join(' · '), where: '구매 포털' }], 'h'); } catch (eH) { /* 넘어간다 */ } }
+  Pp.setProperty('rb.fix1229b', 'done ' + new Date().toISOString() + ' 추가 ' + added.length + ' ' + added.join(' · '));
+}
