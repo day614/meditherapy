@@ -8478,11 +8478,27 @@ function dateSlots_(steps, cfg, mode) {
       return "<label>" + lb + '<input type="' + (type || "text") + '" data-nsreq="' + f + '" value="' + esc(v) + '"></label>';
     };
     var sec = function (t, sub, body) { return '<div class="nssec"><div class="spgrp">' + esc(t) + (sub ? ' <span class="nghelp" style="font-weight:400">' + esc(sub) + "</span>" : "") + '</div><div class="spform">' + body + "</div></div>"; };
+    // f877(담당자: GWP 는 안(A안 · B안)을 골라 등록하는데 실행판 등록엔 안이 없음): 안마다 사양 · 목표 단가 — 저장은 GWP 가져오기와 같이 요청 정보 구성품(안)(칸@안 · _makes)
+    var NSO_F = [["tprice", "목표 단가(원)"], ["size", "규격"], ["material", "소재"], ["color", "색상 · 인쇄"], ["pack", "포장 방식"], ["spec", "요청 사양 · 메모", "area"]];
+    var nsOpt0 = (pre && pre.opts) || (nsDraft && nsDraft.opts) || [{ name: "", tprice: RQ0.tprice || "", size: RQ0.size || "", material: RQ0.material || "", color: RQ0.color || "", pack: RQ0.pack || "" }];
+    var nsOptBlk = function (o, i) {
+      o = o || {};
+      return '<div class="full nsopt" data-nsopt="1" style="border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:2px 0 6px"><div class="spform">' +
+        '<label><span>안 이름</span><input type="text" data-nsof="name" value="' + esc(o.name || "") + '" placeholder="' + (i ? String.fromCharCode(65 + i) + "안" : "안이 하나면 비워도 됨 (예: A안)") + '"></label>' +
+        NSO_F.map(function (x) { var v = o[x[0]] || ""; return x[2] === "area" ? '<label class="full"><span>' + esc(x[1]) + '</span><textarea data-nsof="' + x[0] + '" rows="' + areaRows(v, 2) + '" data-autogrow="1">' + esc(v) + "</textarea></label>" : '<label><span>' + esc(x[1]) + '</span><input type="text" data-nsof="' + x[0] + '" value="' + esc(v) + '"></label>'; }).join("") +
+        (i ? '<div class="full" style="text-align:right"><button type="button" class="btn-quiet btn-sm" data-nsoptdel="1">이 안 빼기</button></div>' : "") +
+        "</div></div>";
+    };
+    var nsOpts = function () {
+      var L = [];
+      ov.querySelectorAll("[data-nsopt]").forEach(function (b) { var o = {}; b.querySelectorAll("[data-nsof]").forEach(function (el) { var v = String(el.value || "").trim(); if (v) o[el.dataset.nsof] = v; }); L.push(o); });
+      return L;
+    };
     ov.innerHTML = '<div class="nsbox nsreqbox" role="dialog" aria-label="신규 프로젝트 등록"><h3>신규 프로젝트 등록</h3>' +
       '<p class="nghelp" style="margin:-4px 0 10px">제작 요청서 — 기본정보 · 수량 · 일정 · 납품을 먼저 적습니다. 업체가 정해졌으면 아래 [첫 샘플 요청]도. [임시 저장]은 이 브라우저에 남겨 두고 이어서 씁니다.' + (nsDraft && !pre ? ' <b>임시 저장한 내용을 불러왔습니다(' + esc(nsDraft.at || "") + ").</b>" : "") + "</p>" +
       sec("기본 정보", "", nsF("brand") + nsF("name").replace('<label class="full">', '<label class="w2">') + rqF("dept", "요청부서", "", 1) + rqF("reqBy", "요청 담당자") + nsF("reqAt") + nsF("code") + nsF("owner") + rqF("purpose", "제작 목적 · 행사 (용도 · 행사명 · 프로모션 · 증정 조건)", "area")) +
       sec("수량", "", rqF("tqty", "목표(예상) 수량")) +
-      sec("사양 · 목표 단가 (첫 구성)", "아래 [첫 샘플 요청]의 구성(용기 등) 사양으로 들어갑니다 — 단상자 등 다른 구성은 등록 뒤 요청 정보 탭에서 [+ 구성 추가]", rqF("tprice", "목표 단가(원)") + rqF("size", "규격") + rqF("material", "소재") + rqF("color", "색상 · 인쇄") + rqF("pack", "포장 방식")) +
+      sec("안 · 사양 · 목표 단가", "안이 여럿이면 [+ 안 추가] — A안 · B안마다 사양 · 목표 단가. GWP 처럼 요청 정보의 구성품(안)으로 들어가고, 샘플 요청 · 견적 비교에서 안을 고릅니다", '<div class="full" id="nsOpts">' + nsOpt0.map(nsOptBlk).join("") + '</div><div class="full"><button type="button" class="btn-quiet btn-sm" id="nsOptAdd">+ 안 추가</button></div>') +
       sec("출시 · 리드타임", "출시 예정일에서 거꾸로 — 언제까지 입고 · 발주해야 하는지 아래에 바로 계산", rqF("launch", "출시 예정일", "date") + rqF("massLead", "양산 리드타임(일) — 발주 → 입고") + rqF("prepDays", "입고 → 출시 준비(일)") + '<div class="full" id="nsBack"></div>') +
       sec("일정 · 납품", "예정일 — 일정 탭에서 실제와 비교", rqF("wantPo", "희망 발주일", "date") + rqF("wantMass", "양산 완료 희망일", "date") + rqF("wantIn", "희망 납품(입고)일", "date") + rqF("pickBy", "업체 선정 목표일", "date") + rqF("designAt", "디자인 확정 예정일", "date")) +
       sec("첫 샘플 요청 (선택)", "업체가 정해졌으면 — 비우면 업체 없이 프로젝트만 등록, 업체는 나중에 [업체 추가]", nsF("vendor") + nsF("qty") + nsF("planAt") + nsF("make") + nsF("spec") + nsF("kind") + nsF("note")) +
@@ -8495,7 +8511,7 @@ function dateSlots_(steps, cfg, mode) {
     var nsBackUpd = function () { var o = {}; ov.querySelectorAll("[data-nsreq]").forEach(function (el) { o[el.dataset.nsreq] = String(el.value || "").trim(); }); var b0 = $("nsBack"); if (b0) b0.innerHTML = spBackHtml(o); };
     ov.addEventListener("input", nsBackUpd); ov.addEventListener("change", nsBackUpd); nsBackUpd();
     // 빈 곳 클릭 · Esc 로 닫을 때 적은 게 있으면 묻는다(closeAsk_ — [확인] 저장 · [취소] 버릴지 한 번 더) — [취소] 단추는 바로 닫는다
-    var nsSnap = function () { var a = []; ov.querySelectorAll("[data-sef], [data-nsreq]").forEach(function (el) { a.push(String(el.value || "").trim()); }); return a.join(String.fromCharCode(1)); };
+    var nsSnap = function () { var a = []; ov.querySelectorAll("[data-sef], [data-nsreq], [data-nsof]").forEach(function (el) { a.push(String(el.value || "").trim()); }); return a.join(String.fromCharCode(1)); };
     var nsReq = function () { var o = {}; ov.querySelectorAll("[data-nsreq]").forEach(function (el) { var v = String(el.value || "").trim(); if (v && v !== "__other") o[el.dataset.nsreq] = v; }); return o; };
     var ns0 = nsSnap();
     ov.__leave = function () {            // 왼쪽 메뉴로 다른 곳에 갈 때 — 적은 게 있으면 임시 저장해 두고 닫는다
@@ -8511,13 +8527,21 @@ function dateSlots_(steps, cfg, mode) {
       if (e.target.id === "nsCancel") { ov.remove(); return; }
       if (ovBackdrop(e, ov)) { ov.__closeAsk(); return; }
       if (e.target.id === "nsList") { slistOpen(); return; }
+      if (e.target.id === "nsOptAdd") {
+        var bx = $("nsOpts"), bl = bx.querySelectorAll("[data-nsopt]"), n0 = bx.querySelector('[data-nsof="name"]');
+        if (bl.length === 1 && n0 && !String(n0.value || "").trim()) n0.value = "A안";
+        bx.insertAdjacentHTML("beforeend", nsOptBlk({ name: String.fromCharCode(65 + bl.length) + "안" }, bl.length));
+        var nb = bx.querySelectorAll("[data-nsopt]"); nb = nb[nb.length - 1]; var nf = nb.querySelector('[data-nsof="tprice"]'); if (nf) nf.focus();
+        return;
+      }
+      if (e.target.dataset && e.target.dataset.nsoptdel) { var ob = e.target.closest("[data-nsopt]"); if (ob) ob.remove(); return; }
       if (e.target.id !== "nsSave" && e.target.id !== "nsTemp") return;
       var p = {};
       ov.querySelectorAll("[data-sef]").forEach(function (el) { p[el.dataset.sef] = String(el.value || "").trim(); });
       ["brand", "owner"].forEach(function (k) { if (p[k] === "__other") p[k] = ""; });
       var rq = nsReq();
       if (e.target.id === "nsTemp") {
-        try { localStorage.setItem("rb.nsdraft", JSON.stringify({ p: p, req: rq, at: new Date().toLocaleString() })); toast("임시 저장했습니다 — [신규 프로젝트 등록]을 다시 열면 이어서 씁니다"); ns0 = nsSnap(); }
+        try { localStorage.setItem("rb.nsdraft", JSON.stringify({ p: p, req: rq, opts: nsOpts(), at: new Date().toLocaleString() })); toast("임시 저장했습니다 — [신규 프로젝트 등록]을 다시 열면 이어서 씁니다"); ns0 = nsSnap(); }
         catch (eT) { toast("임시 저장 실패: " + eT.message); }
         return;
       }
@@ -8530,10 +8554,22 @@ function dateSlots_(steps, cfg, mode) {
       if (!p.vendor && !confirm("업체 없이 프로젝트만 등록합니다. 업체는 나중에 건 상세의 [업체 추가]로 넣으면 이 줄에 채워집니다. 등록할까요?")) return;
       if (rq.reqBy || rq.dept) rq.reqAt = p.reqAt || todayIso();
       // 사양 · 목표 단가는 구성별 칸으로(첫 샘플의 구성 — 없으면 '기본')
-      var mk0 = spNorm(p.make) || "기본";
-      ["size", "material", "color", "pack", "tprice"].forEach(function (f) { if (rq[f]) { rq[f + "@" + mk0] = rq[f]; delete rq[f]; } });
-      if (!spNorm(p.make)) rq._makes = "기본";
-      p.req = rq;
+      var OP = nsOpts(), opN = OP.filter(function (o) { return Object.keys(o).length; });
+      if (opN.length > 1 || (opN.length === 1 && opN[0].name)) {      // f877: 안이 있으면 안마다(GWP 가져오기와 같은 칸)
+        var nms = [];
+        opN.forEach(function (o, i) {
+          var nm = spNorm(o.name || String.fromCharCode(65 + i) + "안").replace(/,/g, " "); while (nms.indexOf(nm) > -1) nm += "'";
+          nms.push(nm);
+          NSO_F.forEach(function (x) { if (o[x[0]]) rq[x[0] + "@" + nm] = o[x[0]]; });
+          if (spNorm(p.make)) rq["_mkp:" + nm] = spNorm(p.make);      // 첫 샘플 구성(용기 등) 아래의 안
+        });
+        rq._makes = nms.join(",");
+      } else {
+        var mk0 = spNorm(p.make) || "기본", o1 = opN[0] || {};
+        NSO_F.forEach(function (x) { if (o1[x[0]]) rq[x[0] + "@" + mk0] = o1[x[0]]; });
+        if (!spNorm(p.make)) rq._makes = "기본";
+      }
+      p.req = rq; p.opts = OP;
       // 창은 바로 닫고 목록에 먼저 보인다(예전: 시트에 쓸 때까지 창에서 5~7초 + 다시 읽을 때까지 더 기다렸다).
       // 저장이 안 되면 그 줄을 빼고, 넣은 값 그대로 창을 다시 연다.
       ov.remove();
