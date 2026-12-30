@@ -1198,6 +1198,7 @@
   #nego { position: fixed; inset: 0; z-index: 70; background: rgba(12, 22, 28, .45); display: flex; align-items: flex-start; justify-content: center; padding: 60px 20px 20px; }
   #nego[hidden] { display: none; }
   #nego .qin-box { width: min(1400px, 100%); }
+  #nego .qin-wrap { max-height: calc(100vh - 250px); }      /* f889: 표가 화면 절반(52vh)에 갇히고 아래가 비던 것 */
   .nego-table td { vertical-align: top; }
   .nego-table { min-width: 1200px; }      /* f230: 바뀐 자재 칸이 최소 270px — 좁은 화면이면 표만 옆으로 */
   .nego-table td:nth-child(2), .nego-table td:nth-child(3), .nego-table td.mats { white-space: normal; word-break: keep-all; overflow-wrap: break-word; }      /* f230: 품목명 · 바뀐 자재가 … 로 잘렸다 */
@@ -2759,6 +2760,12 @@
   .vact .vm1 { border-left: 2px solid #b8bec9; }
   .vact.ro td[data-vi] { cursor: default; }
   .vact td.vmemo, .vact th.vmemo { min-width: 380px; width: 380px; text-align: left; padding: 0 6px; }
+  /* f889: 6주 보기에서 날짜 칸이 좁아져 날짜 글자가 겹치던 것 — 날짜 칸 34px 고정 · 넘치면 표 안에서 가로로(업체명 칸은 왼쪽에 고정) */
+  table.vact { width: max-content; table-layout: auto; }
+  .vact thead tr:nth-child(2) th, .vact tbody td[data-vi] { width: 34px; min-width: 34px; max-width: 34px; font-size: 11px; white-space: nowrap; }
+  .vact td.vmemo, .vact th.vmemo { min-width: 260px; width: 260px; }
+  .vact .vname { width: 118px; min-width: 118px; max-width: 118px; } .vact .vnm { width: 7em; }      /* f889: 바이오에프티 · 비엔비코리아 · 아림피엔아이 한 줄에 */
+  .msttbl.mstmain > thead > tr > th { white-space: normal; overflow: visible; line-height: 1.3; }      /* f889: '현재고 · 사용 후' 머리 글자 잘림 */
   .vact td.vmemo input { width: 100%; border: 0; background: transparent; font-size: 13px; height: 30px; }
   /* f669: 휴무 종류 — 휴무(분홍) · 추석 · 설 · 여름휴가 */
   .vact td.von { position: relative; }
@@ -2913,6 +2920,12 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
   .dvrow .bad, .dvrow .dtxtwrap:has(.bad) { outline: 2px solid #e5484d; outline-offset: 1px; border-radius: 6px; }
   .dvdel { border: 0; background: none; color: var(--ink-3, #8a8f98); cursor: pointer; font-size: 14px; height: 32px; }
   .dvdel:hover { color: #e5484d; }
+
+  /* f889(담당자: 표 오른쪽 칸이 잘려 보임 — 가로 스크롤 막대가 표 맨 아래라 안 보임): 옆으로 더 있는 표에 ◀ ▶ 표시 */
+  .hsmore { position: fixed; z-index: 9400; display: none; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 16px; border: 1px solid var(--primary, #1f4e78);
+    background: color-mix(in srgb, var(--primary, #1f4e78) 92%, #fff); color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.25); white-space: nowrap; transform: translateY(-50%); }
+  .hsmore:hover { filter: brightness(1.1); }
+  @media print { .hsmore { display: none !important; } }
 </style>
 </head>
 <body>
@@ -3639,6 +3652,38 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
   }
   /* f682: 스크립트를 끝까지 읽기 전에 부른 서버 호출(공지 · 품목 목록 등)은 다음 차례로 미룬다 — 그때는 직접 읽기(RB_DIRECT) · 읽기 사본(mb) 표가 아직 없어
    *  늘 서버 길(3~6초)로 갔다. 스크립트 맨 끝에서 GSR_LIVE = true */
+
+  /* f889: 가로로 넘치는 표 — 보이는 부분 오른쪽(왼쪽) 끝에 [칸 더 있음 ▶] 버튼. 누르면 옆으로 넘김(Shift+휠도 됨) */
+  (function () {
+    var R = document.createElement("button"), L = document.createElement("button"), cur = null, t = 0;
+    R.type = L.type = "button"; R.className = L.className = "hsmore"; R.innerHTML = "칸 더 있음 ▶"; L.innerHTML = "◀ 앞 칸";
+    R.title = "오른쪽에 칸이 더 있습니다 — 누르면 옆으로 넘깁니다(Shift + 마우스 휠로도 됩니다)"; L.title = "왼쪽 칸으로";
+    var hide = function () { R.style.display = L.style.display = "none"; cur = null; };
+    var scrollerOf = function (tb) { for (var e = tb.parentElement, i = 0; e && e !== document.body && i < 5; e = e.parentElement, i++) { var ox = getComputedStyle(e).overflowX; if ((ox === "auto" || ox === "scroll") && e.scrollWidth > e.clientWidth + 8) return e; } return null; };
+    function place() {
+      t = 0; if (!document.body.contains(R)) { document.body.appendChild(R); document.body.appendChild(L); }
+      var vw = window.innerWidth, vh = window.innerHeight, best = null, bestA = 0;
+      document.querySelectorAll("table").forEach(function (tb) {
+        if (!tb.offsetParent) return; var sc = scrollerOf(tb); if (!sc) return;
+        var r = sc.getBoundingClientRect(), top = Math.max(r.top, 0), bot = Math.min(r.bottom, vh), lft = Math.max(r.left, 0), rgt = Math.min(r.right, vw);
+        if (bot - top < 60 || rgt - lft < 120) return;
+        var cx = rgt - 20, cy = (top + bot) / 2, hit = document.elementFromPoint(cx, cy);      // 다른 창(팝업)에 가려졌으면 빼고
+        if (!hit || !sc.contains(hit)) return;
+        var area = (bot - top) * (rgt - lft); if (area > bestA) { bestA = area; best = { sc: sc, top: top, bot: bot, lft: lft, rgt: rgt }; }
+      });
+      if (!best) { hide(); return; }
+      var sc = best.sc, cy = Math.round((best.top + Math.min(best.bot, best.top + 420)) / 2), max = sc.scrollWidth - sc.clientWidth;
+      cur = sc;
+      R.style.display = sc.scrollLeft < max - 4 ? "flex" : "none"; R.style.top = cy + "px"; R.style.left = Math.round(best.rgt - 8 - (R.offsetWidth || 96)) + "px";
+      L.style.display = sc.scrollLeft > 4 ? "flex" : "none"; L.style.top = cy + "px"; L.style.left = Math.round(best.lft + 8) + "px";
+    }
+    var later = function () { if (!t) t = setTimeout(function () { try { place(); } catch (e) { hide(); } }, 120); };
+    R.addEventListener("click", function () { if (cur) cur.scrollBy({ left: Math.round(cur.clientWidth * 0.7), behavior: "smooth" }); setTimeout(later, 400); });
+    L.addEventListener("click", function () { if (cur) cur.scrollBy({ left: -Math.round(cur.clientWidth * 0.7), behavior: "smooth" }); setTimeout(later, 400); });
+    window.addEventListener("scroll", later, true); window.addEventListener("resize", later);
+    try { new MutationObserver(later).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* 넘어간다 */ }
+    setInterval(later, 2000);
+  })();
   var GSR_LIVE = false;
   /** f888: 구글 로그인 풀림(HTTP 401) 안내 — 다시 로그인하면 멈춘 저장이 저절로 이어지고 안내는 사라진다 */
   function gsrAuthBar(on) {
@@ -10183,7 +10228,7 @@ function dateSlots_(steps, cfg, mode) {
     var span = Math.max(1, (hi - lo) / 864e5);
     var P = function (d) { var v = (new Date(d + "T00:00:00") - lo) / 864e5 / span * 100; return Math.max(0, Math.min(100, v)); };
     var months = [], c = new Date(lo.getFullYear(), lo.getMonth() + 1, 1);
-    while (c <= hi) { var iso = c.getFullYear() + "-" + String(c.getMonth() + 1).padStart(2, "0") + "-01"; months.push('<i class="gm" style="left:' + P(iso).toFixed(2) + '%">' + String(c.getFullYear()).slice(2) + "." + (c.getMonth() + 1) + "</i>"); c = new Date(c.getFullYear(), c.getMonth() + 1, 1); }
+    while (c <= hi) { var iso = c.getFullYear() + "-" + String(c.getMonth() + 1).padStart(2, "0") + "-01"; if (P(iso) <= 95) months.push('<i class="gm" style="left:' + P(iso).toFixed(2) + '%">' + String(c.getFullYear()).slice(2) + "." + (c.getMonth() + 1) + "</i>"); c = new Date(c.getFullYear(), c.getMonth() + 1, 1); }
     var sel = function (id, allT, arr, v) { return '<select id="' + id + '"><option value="">' + allT + "</option>" + arr.sort().map(function (o) { return "<option" + (o === v ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("") + "</select>"; };
     var nLate = all.filter(function (x) { return x.late > 0; }).length;
     var loadingNote = (SCH.kind !== "po" && !schData("sample")) || (SCH.kind !== "sample" && !schData("po")) ? '<p class="nghelp">' + (SCH.kind === "po" ? "발주" : "샘플") + " 일정을 불러오는 중…</p>" : "";
@@ -17534,7 +17579,7 @@ function dateSlots_(steps, cfg, mode) {
   function qualTableHtml(rows, ro) {
     var rnd = function (q) { var r = qualRounds(q.batch); return r.length ? r.map(function (n) { return n + "차"; }).join(", ") : (q.batch || ""); };
     // 짧은 값은 두 줄로 묶어 칸 수를 줄이고(등록일+등록자 · 코드+자재명 · 구분+상태 · 차수+품의번호), 남는 폭은 내용 · 원인 · 조치가 나눠 쓴다(2026-10-28 담당자)
-    var cols = [["등록", 74], ["자재", 290], ["업체", 104], ["구분 · 상태", 92], ["차수 · 불량률 · 품의번호", 150], ["내용", 0], ["원인", 0], ["조치 · 재발방지", 0]].concat(ro ? [] : [["", 76]]);
+    var cols = [["등록", 74], ["자재", 210], ["업체", 96], ["구분 · 상태", 88], ["차수 · 불량률 · 품의번호", 168], ["내용", 0], ["원인", 130], ["조치 · 재발방지", 0]].concat(ro ? [] : [["", 76]]);
     var sub = function (v) { return v ? '<small class="qsub">' + esc(v) + "</small>" : ""; };
     return '<div style="overflow-x:auto"><table class="svtable qualt"><colgroup>' + cols.map(function (c) { return c[1] ? '<col style="width:' + c[1] + 'px">' : "<col>"; }).join("") + "</colgroup><thead><tr>" +
       cols.map(function (c) { return "<th>" + esc(c[0]) + "</th>"; }).join("") + "</tr></thead><tbody>" +
@@ -31617,7 +31662,7 @@ function dateSlots_(steps, cfg, mode) {
         (MST.rOpen ? '<div class="mstsub mstrule">수량 = 재고파일 수량 − 발주 몫(BOM 소요량 × 제품 수량). <b>턴키</b>(제조사가 사서 쓰는 자재 — 자재 발주가 따로 없음)는 그 제조사 제품 발주가 재고 기준일 뒤에 나가면 BOM 소요량만큼 저절로 뺍니다(생산 전 = 예약 · 기준일 뒤 입고 = 생산에 씀). [+ 생산할 발주]로 건 발주는 그 발주 차수 BOM(발주에서 확정한 BOM) 소요량대로 뺍니다. <b>사급</b>(우리가 사서 넣어 주는 자재)은 새 발주 등록에서 사급 자재 줄의 [📦 재고 쓰기]를 누른 만큼만 빼고, 그만큼 자재 발주 수량이 줄어듭니다. 구분 칸 = 재고파일 구분 · 아래는 실행판 BOM 매입정보(다르면 빨강). 사용 이력은 기록으로 남깁니다(회사판은 Supabase 먼저 · 시트 _실행판_부자재사용 탭은 1분 안에 사본 · 취소 등으로 빠진 건도 빠짐으로 남음). <b>폐기</b>: 재고 수량으로 거르고(300 · 500 · 1,000개 미만 · 직접) 줄을 골라 [선택한 재고 폐기 처리] — 폐기 수량은 그 재고파일에서 빼고, 더 새 재고파일을 올리면 그 파일 기준일이 폐기일 전일 때만 뺍니다(같은 날 이후 파일은 이미 반영된 것으로 봄). 비용이 들면 금액을 넣어 폐기 비용으로 남깁니다 — [폐기 이력].</div>' : "") + (MST.fOpen && fH ? '<div class="mstfiles">' + fH + "</div>" : "") : "") +
       (!d ? '<p class="mstsub">불러오는 중…</p>' : !rows.length ? '<p class="mstsub">아직 올린 재고파일이 없습니다. [제조사 재고파일 올리기]로 시작하세요.</p>' :
       (selKs.length ? '<div class="mstselbar"><b>' + selKs.length + "품목 선택</b><span>수량 " + mstFmt(selQ) + " · 재고금액 " + mstFmt(selA) + '원</span><button type="button" class="mstdspgo" id="mst-dspgo" title="실제로 버린 재고 — 폐기 이력 · 비용으로 남깁니다">선택한 재고 폐기 처리</button><button type="button" class="mstrowdel" id="mst-rowdel" title="제조사 재고파일이 잘못 들어온 줄(실제로는 없는 재고) — 폐기 기록 없이 재고에서 지웁니다">잘못 들어온 줄 지우기</button><button type="button" class="linkbtn" id="mst-selnone">선택 해제</button></div>' : "") +
-      '<div class="mstwrap"><table class="msttbl mstmain"><colgroup><col style="width:36px"><col style="width:84px"><col><col style="width:15%"><col style="width:9%"><col style="width:7%"><col style="width:10%"><col style="width:11%"><col style="width:8.5%"></colgroup>' +
+      '<div class="mstwrap"><table class="msttbl mstmain"><colgroup><col style="width:36px"><col style="width:84px"><col><col style="width:13%"><col style="width:9%"><col style="width:8.5%"><col style="width:9%"><col style="width:10.5%"><col style="width:10.5%"></colgroup>' +
       '<thead><tr><th class="mstck"><input type="checkbox" id="mst-selall"' + (allOn ? " checked" : "") + (nOk ? "" : " disabled") + ' title="지금 보이는 재고 모두 고르기 / 풀기"></th><th>구분</th><th class="mstnm" title="위: 품목코드 · 실행판 품목명 / 아래: 매입처 · 제조사 코드 · 제조사 품목명">품목</th><th>사용 · 쓰는 BOM</th><th title="이 자재가 들어간 마지막 제품 발주">마지막 발주</th><th class="num" title="위: 현재고(재고파일 수량) / 아래: 사용 후 예상재고(발주 몫 · 폐기 뺀 것)">현재고 · 사용 후</th><th>발주 연결</th><th>보관처 · 입고일</th><th class="num" title="재고금액 / 아래 작게 단가">재고금액</th></tr></thead><tbody>' + tr + '</tbody>' +
       '<tfoot><tr><td colspan="8">합계</td><td class="num"><b>' + mstFmt(tot) + '</b></td></tr></tfoot></table></div>') +
       mstDlHtml();
