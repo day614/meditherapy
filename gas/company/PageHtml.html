@@ -3672,6 +3672,16 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
   /* f682: 스크립트를 끝까지 읽기 전에 부른 서버 호출(공지 · 품목 목록 등)은 다음 차례로 미룬다 — 그때는 직접 읽기(RB_DIRECT) · 읽기 사본(mb) 표가 아직 없어
    *  늘 서버 길(3~6초)로 갔다. 스크립트 맨 끝에서 GSR_LIVE = true */
   var GSR_LIVE = false;
+  /** f888: 구글 로그인 풀림(HTTP 401) 안내 — 다시 로그인하면 멈춘 저장이 저절로 이어지고 안내는 사라진다 */
+  function gsrAuthBar(on) {
+    var b = document.getElementById("gsrAuthBar");
+    if (!on) { if (b) b.remove(); return; }
+    if (b) return;
+    b = document.createElement("div"); b.id = "gsrAuthBar";
+    b.style.cssText = "position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99999;background:#b42318;color:#fff;padding:10px 16px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:13px;line-height:1.5;max-width:640px";
+    b.innerHTML = "<b>구글 로그인이 풀렸습니다</b> — 저장 · 불러오기가 멈춰 있습니다(HTTP 401).<br>크롬 오른쪽 위 프로필(「일시중지됨」)에서 <b>다시 로그인</b>하거나, 새 탭에서 Gmail 에 로그인하세요. 로그인되면 <b>멈춘 저장이 저절로 이어집니다</b> — 이 창은 닫지 마세요.";
+    document.body.appendChild(b);
+  }
   function gsr() {
     var st = { ok: null, fail: null, uo: undefined, uoSet: false };
     var p = new Proxy({}, { get: function (_, k) {
@@ -3692,6 +3702,7 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
         var fin = function () { if (w && !wDone) { wDone = true; busy(false, true); } };
         var onOk = function (res) {
           if (finished) return;
+          gsrAuthBar(false);
           if (res && typeof res === "object" && res.__once === "running") { onFail(new Error("응답 없음"), true); return; }      // 같은 저장이 서버에서 아직 도는 중 — 조금 뒤 같은 번호로 다시 묻는다
           if (res && typeof res === "object" && res.__once === "nores") res = null;
           finished = true; unpend(); fin(); if (VN_GSR.test(name) && args.indexOf("sample") < 0) { try { res = vnWalk(res); } catch (eVn) { /* 그대로 */ } } perfLog(name, performance.now() - t0, true, res); bomSaveBadge(name, performance.now() - t0, res); if (okF) okF(res, uo);
@@ -3707,6 +3718,11 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
             perfLog(name, performance.now() - t0, false, { timing: { 오류: "잠금 대기 — 다시 보냄 " + gsrRetry[name + "#" + t0] + "회" } });
             if (gsrRetry[name + "#" + t0] === 1) toast("저장이 몰려 늦어지고 있습니다 — 입력한 값 그대로 저절로 다시 저장합니다(다시 입력하지 마세요)", 6000);
             setTimeout(direct, rowTaken ? 1500 : 15000); return;
+          }
+          // f888(담당자: 'HTTP 401' 로 저장이 안 됨 — 크롬 구글 로그인이 풀림): 401 은 로그인이 풀린 것 — 안내를 띄우고, 다시 로그인할 때까지(30분) 같은 요청으로 계속 다시
+          if (fromSrv && /HTTP 401|\b401\b/.test(em) && (performance.now() - t0) < 1800000) {
+            gsrAuthBar(true); perfLog(name, performance.now() - t0, false, { timing: { 오류: "로그인 풀림(401) — 다시 로그인 기다림" } });
+            setTimeout(direct, 8000); return;
           }
           // f503: 일시 오류 — 같은 요청(쓰기는 같은 요청 번호)으로 저절로 다시
           var waits = isRead ? GSR_WAIT_R : GSR_WAIT_W;
