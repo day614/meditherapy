@@ -2932,6 +2932,30 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
     background: color-mix(in srgb, var(--primary, #1f4e78) 92%, #fff); color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.25); white-space: nowrap; transform: translateY(-50%); }
   .hsmore:hover { filter: brightness(1.1); }
   @media print { .hsmore { display: none !important; } }
+
+  /* f893: 평일 오후 5시 오늘 입고 — ERP 입력 알림 */
+  .inb5ov { position: fixed; inset: 0; background: rgba(15,23,42,.38); z-index: 9300; display: flex; align-items: flex-start; justify-content: center; overflow: auto; padding: 48px 16px; }
+  .inb5box { background: var(--surface, #fff); border-radius: 14px; box-shadow: 0 18px 50px rgba(0,0,0,.3); width: min(1180px, 100%); padding: 20px 22px 18px; display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 96px); }
+  .inb5hd { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .inb5hd h3 { margin: 0; font-size: 18px; } .inb5hd .inb5sub { font-size: 12.5px; color: var(--ink-3, #667085); }
+  .inb5tw { overflow: auto; border: 1px solid var(--line, #e4e7ec); border-radius: 10px; min-height: 60px; }
+  .inb5t { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+  .inb5t td { overflow-wrap: anywhere; } .inb5t th.num { text-align: right; }
+  .inb5t th { position: sticky; top: 0; background: #f2f4f7; text-align: left; font-size: 12px; color: #475467; padding: 8px 10px; white-space: nowrap; border-bottom: 1px solid #e4e7ec; }
+  .inb5t td { padding: 8px 10px; border-bottom: 1px solid #f0f1f3; vertical-align: top; }
+  .inb5t td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } .inb5t td.nw { white-space: nowrap; }
+  .inb5t .inb5doc { font-size: 11.5px; color: #667085; } .inb5t .inb5st { font-size: 11px; padding: 1px 6px; border-radius: 9px; background: #eef2f6; color: #475467; white-space: nowrap; }
+  .inb5t .inb5st.end { background: #e7f5ec; color: #1f7a44; }
+  .inb5none { padding: 22px; text-align: center; color: #667085; font-size: 13.5px; }
+  .inb5ft { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+  .inb5ft .inb5note { margin-right: auto; font-size: 12px; color: #667085; }
+  .inb5pick { border: 1px solid #d0d5dd; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: #f9fafb; }
+  .inb5pick input { width: 100%; box-sizing: border-box; padding: 8px 10px; font-size: 13.5px; border: 1px solid #d0d5dd; border-radius: 8px; }
+  .inb5list { max-height: 260px; overflow: auto; display: flex; flex-direction: column; }
+  .inb5list button { text-align: left; border: 0; border-bottom: 1px solid #eef0f2; background: #fff; padding: 7px 10px; cursor: pointer; font-size: 13px; display: grid; grid-template-columns: 130px 190px minmax(0, 1fr) 100px; gap: 10px; align-items: center; }
+  .inb5list button > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .inb5list button:hover { background: #eff4ff; } .inb5list button small { color: #667085; font-size: 11.5px; } .inb5list button .num { text-align: right; }
+  .inb5chip { position: fixed; right: 20px; bottom: 20px; z-index: 9200; border: 0; border-radius: 22px; padding: 10px 16px; background: #1f4e78; color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.28); }
 </style>
 </head>
 <body>
@@ -3691,6 +3715,82 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
     try { new MutationObserver(later).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* 넘어간다 */ }
     setInterval(later, 2000);
   })();
+
+  /* f893(2026-12-30 담당자): 평일(월~금) 오후 5시 — 모든 사용자에게 '오늘 입고 · ERP 입력' 알림
+   *  · 지급 줄(AP 줄)에 오늘 날짜로 '입고' 등록된 줄만(입고예정이 오늘인 건은 빼고) · 종결된 발주도 오늘 입고 줄이 있으면 그 줄만
+   *  · [확인] = 오늘은 다시 안 뜸(이 브라우저) · [입고 등록] = 진행 중 발주를 찾아 골라 그 발주 지급 줄로 — 다녀오면 오른쪽 아래 단추로 다시 열기 */
+  var INB5 = { data: null, chip: false };
+  function inb5Ymd(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function inb5Key() { return "rb.inb5." + inb5Ymd(new Date()); }
+  function inb5Due() {
+    var d = new Date(), dw = d.getDay(), y = inb5Ymd(d);
+    if (dw === 0 || dw === 6 || d.getHours() < 17) return false;
+    try { if (typeof VAC_HOL !== "undefined" && VAC_HOL && VAC_HOL[y]) return false; } catch (eH) { /* 넘어간다 */ }
+    try { if (localStorage.getItem(inb5Key())) return false; } catch (eL) { /* 넘어간다 */ }
+    return true;
+  }
+  function inb5Close(done) {
+    var ov = document.getElementById("inb5ov"); if (ov) ov.remove();
+    if (done) { try { localStorage.setItem(inb5Key(), String(Date.now())); } catch (eL) { /* 넘어간다 */ } inb5Chip(false); }
+  }
+  function inb5Chip(on) {
+    var c = document.getElementById("inb5chip");
+    if (!on) { if (c) c.remove(); INB5.chip = false; return; }
+    if (!c) { c = document.createElement("button"); c.type = "button"; c.id = "inb5chip"; c.className = "inb5chip"; c.addEventListener("click", function () { inb5Open(); }); document.body.appendChild(c); }
+    c.textContent = "오늘 입고 · ERP 입력 확인으로 돌아가기"; INB5.chip = true;
+  }
+  function inb5Open() {
+    inb5Close(false);
+    var ov = document.createElement("div"); ov.id = "inb5ov"; ov.className = "inb5ov";
+    ov.innerHTML = '<div class="inb5box" role="dialog" aria-label="오늘 입고 ERP 입력"><div class="inb5hd"><h3>오늘 입고 — ERP 입력하세요</h3><span class="inb5sub">불러오는 중…</span></div><div class="inb5tw"><div class="inb5none">오늘 입고 줄을 불러오는 중…</div></div><div id="inb5pk"></div>' +
+      '<div class="inb5ft"><span class="inb5note">입고예정이 오늘인 건은 빠집니다 — 실행판에 오늘 입고로 등록한 줄만 · 빠진 입고는 [입고 등록]</span>' +
+      (DATA && DATA.canEdit === false ? "" : '<button type="button" class="btn" data-inb5="reg">입고 등록</button>') + '<button type="button" class="btn btn-solid" data-inb5="ok">확인</button></div></div>';
+    document.body.appendChild(ov);
+    gsr().withSuccessHandler(function (r) { INB5.data = r; inb5Draw(); })
+      .withFailureHandler(function (e) { var tw = ov.querySelector(".inb5tw"); if (tw) tw.innerHTML = '<div class="inb5none">오늘 입고를 못 불러왔습니다: ' + esc(e && e.message || String(e)) + "</div>"; })
+      .apiTodayInbound(inb5Ymd(new Date()));
+  }
+  function inb5Draw() {
+    var ov = document.getElementById("inb5ov"), r = INB5.data; if (!ov || !r) return;
+    var md = r.day.slice(5).replace("-", "/"), tot = 0; (r.rows || []).forEach(function (x) { tot += Number(x.qty) || 0; });
+    ov.querySelector(".inb5sub").textContent = md + " · " + (r.rows || []).length + "줄 · " + tot.toLocaleString() + "개 · " + r.at + " 기준";
+    ov.querySelector(".inb5tw").innerHTML = !(r.rows || []).length ? '<div class="inb5none">오늘 실행판에 입고로 등록된 발주가 없습니다.<br>받았는데 아직 등록 안 한 입고가 있으면 [입고 등록]으로 넣으세요.</div>' :
+      '<table class="inb5t"><colgroup><col style="width:118px"><col style="width:168px"><col><col style="width:88px"><col style="width:112px"><col style="width:150px"><col style="width:60px"><col style="width:128px"></colgroup><thead><tr><th>업체</th><th>품의번호 · 품목코드</th><th>품목명 / 차수</th><th class="num">입고 수량</th><th class="num">금액</th><th>메모 · 보관처</th><th>담당</th><th>발주 상태</th></tr></thead><tbody>' +
+      r.rows.map(function (x) {
+        var end = /종결/.test(x.st);
+        return "<tr><td class=\"nw\">" + esc(x.vendor) + '</td><td class="nw">' + esc(x.code) + '<div class="inb5doc">' + esc(x.doc) + "</div></td><td>" + esc(x.name) + (x.rev ? " " + esc(x.rev) : "") + (x.ch ? ' <span class="inb5doc">[' + esc(x.ch) + "]</span>" : "") +
+          '</td><td class="num"><b>' + (Number(x.qty) || 0).toLocaleString() + '</b></td><td class="num">' + (x.amt === "" || x.amt == null ? "" : (Number(x.amt) || 0).toLocaleString()) + "</td><td>" + esc(x.memo || "") + '</td><td class="nw">' + esc(x.who || "") +
+          '</td><td class="nw"><span class="inb5st' + (end ? " end" : "") + '" title="' + (end ? "종결된 발주 — 오늘 입고 줄만 보입니다" : "잔량 " + (Number(x.remain) || 0).toLocaleString()) + '">' + esc(x.st || "-") + (end ? "" : " · 잔량 " + (Number(x.remain) || 0).toLocaleString()) + "</span></td></tr>";
+      }).join("") + "</tbody></table>";
+  }
+  function inb5Pick() {
+    var pk = document.getElementById("inb5pk"), r = INB5.data; if (!pk) return;
+    if (pk.innerHTML) { pk.innerHTML = ""; return; }
+    if (!r) { toast("오늘 입고를 불러오는 중입니다 — 잠시 뒤 다시 누르세요"); return; }
+    pk.innerHTML = '<div class="inb5pick"><input type="search" id="inb5q" autocomplete="off" placeholder="진행 중 발주 찾기 — 업체 · 품목명 · 품목코드 · 품의번호"><div class="inb5list" id="inb5l"></div></div>';
+    var draw = function () {
+      var q = String(($("inb5q") || {}).value || "").toLowerCase().replace(/\s+/g, ""), L = (r.open || []).filter(function (o) { return !q || (o.vendor + o.name + o.code + o.doc + o.rev).toLowerCase().replace(/\s+/g, "").indexOf(q) > -1; });
+      $("inb5l").innerHTML = L.length ? L.slice(0, 80).map(function (o) { return '<button type="button" data-inb5go="' + esc(o.id) + '"><span>' + esc(o.vendor) + "</span><small>" + esc(o.code) + "<br>" + esc(o.doc) + "</small><span>" + esc(o.name) + " " + esc(o.rev) + '</span><span class="num">잔량 ' + (Number(o.remain) || 0).toLocaleString() + "</span></button>"; }).join("") : '<div class="inb5none">맞는 진행 중 발주가 없습니다</div>';
+    };
+    $("inb5q").addEventListener("input", draw); draw(); $("inb5q").focus();
+  }
+  function inb5Go(id) {
+    inb5Close(false); inb5Chip(true);
+    navMode("po", function () {
+      setView("board"); openRun(id);
+      setTimeout(function () {
+        var b = $("lnbox"); if (b) { b.scrollIntoView({ block: "center", behavior: "smooth" }); toast("지급 줄에서 오늘 받은 예정 줄을 '입고'로 바꾸거나 입고 줄을 넣고 [표 저장] — 끝나면 오른쪽 아래 단추로 알림에 돌아가세요"); }
+        else toast("이 발주의 [AP 업데이트] 단계에서 지급 줄에 입고를 넣으세요 — 끝나면 오른쪽 아래 단추로 알림에 돌아가세요");
+      }, 900);
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-inb5],[data-inb5go]"); if (!b) return;
+    if (b.dataset.inb5go) { inb5Go(b.dataset.inb5go); return; }
+    if (b.dataset.inb5 === "ok") inb5Close(true); else if (b.dataset.inb5 === "reg") inb5Pick();
+  });
+  setInterval(function () { if (document.visibilityState === "visible" && !document.getElementById("inb5ov") && !INB5.chip && inb5Due() && DATA) inb5Open(); }, 60000);
+  setTimeout(function () { if (!document.getElementById("inb5ov") && !INB5.chip && inb5Due() && DATA) inb5Open(); }, 8000);
   var GSR_LIVE = false;
   /** f888: 구글 로그인 풀림(HTTP 401) 안내 — 다시 로그인하면 멈춘 저장이 저절로 이어지고 안내는 사라진다 */
   function gsrAuthBar(on) {
