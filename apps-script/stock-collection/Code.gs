@@ -1,6 +1,8 @@
 // ============================================================
 //  통합재고 + 재고 시뮬레이션 통합 스크립트  (v3 / 2026-10-30 개정)
 //
+//  [v3.17f — 2026-12-30] 시뮬 출고예상(메디): 원본 '일 평균' 줄이 있으면 그 값을
+//    주마다 뺀다(오늘 뒤 날짜 칸 합 · 이번 주는 남은 날만). 없으면 예전 계산(최근 7일 · 평시 기준 기간).
 //  [v3.17e — 2026-12-29] 2027년 재고 파일 연결(STOCK_SRC — 해마다 한 줄씩 더함).
 //   · K-메디 · K-히디프: 날짜 칸마다 그 해 파일에서(2026 날짜 = 2026 파일, 2027 날짜 = 2027 파일),
 //     품목 줄은 오늘이 속한 해 파일 기준 · 다른 해 칸은 마스터코드 + 구분으로 맞춤 → 해가 바뀌어도 시뮬이 끊기지 않는다.
@@ -984,6 +986,38 @@ function parseStockSheet(sheetName) {
   return { all, dateColMap, productMap };
 }
 
+// [v3.17f] 원본 재고시트의 일평균 줄로 주별 출고예상 — 없으면 null(예전 계산)
+//  메디 '일 평균'. 오늘 뒤 날짜 칸 값을 주마다 더한다(복사본에 날짜 칸이 없는 날은 마지막 값).
+function srcDailyPlan_(pm, all, sortedDates, dateToWeekMap, futureWeeks, todayLbl, stockTabName) {
+  if (stockTabName !== TAB.K_MEDI) return null;   // 히디프 '수요예측_물류팀' 칸의 뜻(일 · 주 단위)을 아직 확인 못 함 — 예전 계산
+  const want = ['일평균'];
+  const key = Object.keys(pm.rows).find(l => want.indexOf(l.replace(/\s/g, '')) >= 0);
+  if (key === undefined) return null;
+  const ri = pm.rows[key];
+  const has = v => v !== '' && v !== null && v !== undefined && String(v).trim() !== '';
+  const fut = sortedDates.filter(([d]) => d > todayLbl);
+  const firstV = fut.map(([, c]) => all[ri][c]).find(has);
+  if (firstV === undefined) return null;
+  const byWeek = {};
+  let last = null;
+  for (const [d, col] of fut) {
+    if (has(all[ri][col])) last = toNum(all[ri][col]);
+    if (last === null) continue;
+    const wk = dateToWeekMap[d];
+    if (!wk) continue;
+    byWeek[wk] = byWeek[wk] || { sum: 0, days: 0 };
+    byWeek[wk].sum += last; byWeek[wk].days++;
+  }
+  const curWk = dateToWeekMap[todayLbl];
+  const vals = futureWeeks.map(([wk]) => {
+    const b = byWeek[wk];
+    if (wk === curWk) return b ? Math.round(b.sum) : 0;            // 이번 주는 오늘 뒤 날짜만
+    if (!b) return Math.round(last * 7);                            // 복사본에 날짜 칸이 없는 주
+    return Math.round(b.sum + Math.max(0, 7 - b.days) * last);
+  });
+  return { vals: vals, daily: Math.round(toNum(firstV)) };
+}
+
 // 입고예정 라벨 판별 ('실입고_물류팀'처럼 이미 입고완료된 과거실적은 제외)
 function isIncomingLabel(label, stockTabName) {
   if (stockTabName === TAB.K_MEDI) return label.includes('입고') && label.includes('예정');
@@ -1158,14 +1192,19 @@ function buildSimTab(simTabName, stockTabName, futureWeeks, reg) {
         if (d && d < from) bulkExcl += toNum(all[actualRowIdx][col]) - outAt(actualRowIdx, col);
       }
     }
-    const compareText = nowName + ' ' + Math.round(nowAvg) + ' / 평시 ' + (baseAvg === null ? '-' : baseAvg) +
+    // [v3.17f] 원본 재고시트(메디)의 '일 평균' 줄이 있으면 그 값으로 주마다 뺀다
+    //  — 원본 '가용 재고'가 줄어드는 것과 같은 출고. 이번 주는 오늘 뒤 날짜만 · 칸이 비면 바로 앞 값을 이어 씀.
+    const srcPlan = srcDailyPlan_(pm, all, sortedDates, dateToWeekMap, futureWeeks, todayLbl, stockTabName);
+    const srcDaily = srcPlan ? srcPlan.daily : null;
+    const compareText = (srcDaily !== null ? '원본 일평균 ' + srcDaily + ' · ' : '') + nowName + ' ' + Math.round(nowAvg) + ' / 평시 ' + (baseAvg === null ? '-' : baseAvg) +
                         (pct === null ? '' : ' (' + (pct >= 0 ? '+' : '') + pct + '%)') +
                         (bulkExcl > 0 ? ' · 일괄출고 ' + bulkExcl.toLocaleString() + ' 제외' : '');
 
-    const planVals = futureWeeks.map(([wk]) => {
+    let planVals = futureWeeks.map(([wk]) => {
       const inEvent = simCfg.evEnd && weekDateLabel(wk) <= simCfg.evEnd;
       return (inEvent || baseAvg === null) ? weeklyDemand : baseAvg * 7;
     });
+    if (srcPlan) planVals = srcPlan.vals;
     const simVals = [];
     let simStock = todayStock > 0 ? todayStock : (stockVals[0] || 0);
     for (let i = 0; i < futureWeeks.length; i++) {
@@ -1181,7 +1220,7 @@ function buildSimTab(simTabName, stockTabName, futureWeeks, reg) {
     // 출고예상 줄: 합계 = 최근7일 일평균, 비고 = 이벤트(또는 최근7일) vs 평시 비교, 일출고평균 = 평시 일평균
     dataRows.push([master, '[재고]',     pname, '',                                 status,      actualDailyAvg, todayStock,             ...stockVals]);
     dataRows.push([master, '[입고예정]', '',    incomingVals.reduce((a, b) => a + b, 0), '',      '',             thisWeekIncoming || '', ...incomingVals]);
-    dataRows.push([master, planLabel,    '',    actualDailyAvg,                     compareText, baseAvg === null ? '' : baseAvg, '',     ...planVals]);
+    dataRows.push([master, planLabel,    '',    actualDailyAvg,                     compareText, srcDaily !== null ? srcDaily : (baseAvg === null ? '' : baseAvg), '',     ...planVals]);
     dataRows.push([master, '[시뮬재고]', pname, '',                                 soldOutText, '',             '',                     ...simVals]);
 
     if (isDisc) discRowNums.push({ r1: r, r4: r + 3 });
