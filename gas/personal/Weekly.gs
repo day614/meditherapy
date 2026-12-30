@@ -678,7 +678,7 @@ function apiWeeklyReport(from, to, kind, opt) {
   };
   var P_PREV = H.rows.filter(function (r) { return (OPT ? inwk(r[hi['시각']]) : inR(r[hi['시각']], c0, c1)) && etaRow(r); }).sort(function (a, b) { return wkDay_(a[hi['시각']]) - wkDay_(b[hi['시각']]); }).map(function (r) {
     // f449: 바뀐 날짜만(레티날 11/20 하나를 12/18 로 미뤘으면 '11/20 → 12/18' — 예전엔 남은 예정일 전부를 앞뒤로 다 적었다) · 같은 변경이 여러 번 남았으면 한 줄로(아래)
-    var p = poOfHist(r), L = function (v) { return str_(v).split(/\s*,\s*/).filter(String).map(function (x) { return wkMd_(x); }).filter(String); };
+    var p = poOfHist(r), isoD = function (x) { var d = wkDay_(x); return d ? d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) : str_(x); }, L = function (v) { return str_(v).split(/\s*,\s*/).filter(String).map(function (x) { return isoD(x); }).filter(String); };      // f892: 견주기는 연도까지
     if (!p) { var mW = str_(r[hi['위치']]).match(/(?:_실행판_발주|발주현황)\s+(\d+)행/), xW = mW ? PO_ALL[Number(mW[1]) - 2] : null; if (xW && str_(xW[pi['품목명']])) p = xW; }      // f723: 칸 변경 줄은 위치(행)로
     var A = L(r[hi['이전값']]), B = L(r[hi['새값']]), Bl = B.slice(), rem = [];
     A.forEach(function (x) { var k = Bl.indexOf(x); if (k > -1) Bl.splice(k, 1); else rem.push(x); });
@@ -686,6 +686,7 @@ function apiWeeklyReport(from, to, kind, opt) {
     if (!rem.length && !add.length) return null;                     // 날짜는 그대로(순서 · 표기만 다름)
     var a0 = first(str_(r[hi['이전값']])), b0 = first(str_(r[hi['새값']])), ka = rem.length ? rem.slice().sort()[0] : '', kb = add.length ? add.slice().sort()[0] : '';
     var push = rem.length && add.length ? kb > ka : (a0 && b0 && b0 > a0);
+    rem = rem.map(function (x) { return wkMd_(x); }); add = add.map(function (x) { return wkMd_(x); });      // f892: 표에는 월/일
     var poK = p ? poNo(p) : str_(r[hi['품의번호']]);
     return { t: wkDay_(r[hi['시각']]), cat: catOf(p), warn: push ? 1 : 0, key: [poK, p ? nm(p) : str_(r[hi['품목명']]), rem.join(','), add.join(','), str_(r[hi['사유']])].join('|'),
       c: [wkMd_(r[hi['시각']]), poK, p ? str_(p[pi['업체명']]) : '', p ? nm(p) : str_(r[hi['품목명']]), rem.length ? rem.join(', ') : '(없음)', (add.length ? add.join(', ') : '빠짐') + (push ? ' (늦춰짐)' : ''), str_(r[hi['사유']]) || (/^입고목표/.test(str_(r[hi['항목']])) ? '입고목표 변경' : ''), wkWho_(r[hi['바꾼사람']])] };

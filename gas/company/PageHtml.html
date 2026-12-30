@@ -12342,6 +12342,8 @@ function dateSlots_(steps, cfg, mode) {
         if (!String(hfb).trim()) { toast("피드백을 적어야 확인할 수 있습니다"); return true; }
         hfb = String(hfb).trim(); hx.st = "확인"; hx.fb = hfb; hx.fbAt = hNow(); hx.fbBy = hMe; hRun(function (r) { r.apiIssueFeedback(hid, hfb); }, "확인 처리했습니다");
       } else if (hAct.dataset.isshre) {
+        // f891(담당자: 11/13 팀장 확인한 BOM 이슈가 12/30 일일보고에 다시 뜸 — 지난 이슈 목록의 [다시 열기]가 묻지 않고 바로 열었다)
+        if (!confirm("이 이슈를 다시 열까요?\n\n" + (hx.text || "") + "\n\n다시 열면 팀장 확인이 풀려 오늘 일일보고 '발주 이슈'에 다시 올라갑니다.")) return true;
         hx.st = "열림"; hRun(function (r) { r.apiIssueReopen(hid); }, "다시 열었습니다");
       } else {
         if (!confirm("이 이슈를 지울까요?")) return true;
@@ -12360,7 +12362,7 @@ function dateSlots_(steps, cfg, mode) {
       return true;
     }
     var ro2 = t.closest("[data-issreopen]");
-    if (ro2) { var idR = ro2.dataset.issreopen; issOpt(row, base, mapIt(idR, function (y) { y.st = "열림"; }), "다시 열기", function (r) { r.apiIssueReopen(idR); }).ok = function () { issAllLoad(true); }; return true; }
+    if (ro2) { if (!confirm("이 이슈를 다시 열까요? 팀장 확인이 풀려 일일보고 '발주 이슈'에 다시 올라갑니다.")) return true; var idR = ro2.dataset.issreopen; issOpt(row, base, mapIt(idR, function (y) { y.st = "열림"; }), "다시 열기", function (r) { r.apiIssueReopen(idR); }).ok = function () { issAllLoad(true); }; return true; }
     var ed = t.closest("[data-issedit]");
     if (ed) {
       var cur = ((ISS[base] || {}).list || []).filter(function (x) { return x.id === ed.dataset.issedit; })[0];
