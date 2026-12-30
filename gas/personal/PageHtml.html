@@ -1609,6 +1609,12 @@
   .bomt .slrow select { font-size: 11.5px; padding: 0 2px; }
   .bvhfmiss { color: #b45309; font-size: 12px; }
   .bomt .slrow .slopenbtn { padding: 1px 6px; font-size: 11px; white-space: nowrap; }
+  /* f890(담당자: 반제품 줄 품목명 칸이 엉망 — 글자가 칸 왼쪽 선에 붙고 고르기 칸이 한 줄을 다 먹음) */
+  .bomt td .slrow { padding: 0 6px; gap: 4px 6px; line-height: 1.35; }
+  .bomt td .slrow select { width: auto !important; max-width: 100%; min-width: 0; flex: 0 1 auto; height: auto !important; min-height: 24px; padding: 2px 4px !important; font-size: 11.5px; line-height: 1.3; }
+  .bomt td .slrow .btn { padding: 1px 10px; font-size: 11.5px; line-height: 1.5; }
+  .bomt td .slrow .nghelp { font-size: 11px; color: var(--ink-3); margin: 0; }
+  .bomt td.prcell { padding-right: 10px !important; } .bomt td.prcell .prwhy { white-space: normal; word-break: keep-all; }      /* f890: '원가 체크 끔'이 칸 오른쪽 선에 잘림 */
   .bomvsemi { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; }
   .bomt tr.fixing td { background: var(--surface); }
   .bomt tr.fixing td.ed { box-shadow: inset 0 0 0 1px var(--line-strong); }
@@ -3675,7 +3681,8 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
       var sc = best.sc, cy = Math.round((best.top + Math.min(best.bot, best.top + 420)) / 2), max = sc.scrollWidth - sc.clientWidth;
       cur = sc;
       R.style.display = sc.scrollLeft < max - 4 ? "flex" : "none"; R.style.top = cy + "px"; R.style.left = Math.round(best.rgt - 8 - (R.offsetWidth || 96)) + "px";
-      L.style.display = sc.scrollLeft > 4 ? "flex" : "none"; L.style.top = cy + "px"; L.style.left = Math.round(best.lft + 8) + "px";
+      var stk = best.lft; sc.querySelectorAll("thead th").forEach(function (th) { if (getComputedStyle(th).position === "sticky") { var q = th.getBoundingClientRect(); if (q.left < best.lft + 400) stk = Math.max(stk, q.right); } });      // f890: 왼쪽에 고정된 칸(원가 · 구분 · 자재코드) 오른쪽에
+      L.style.display = sc.scrollLeft > 4 ? "flex" : "none"; L.style.top = cy + "px"; L.style.left = Math.round(stk + 8) + "px";
     }
     var later = function () { if (!t) t = setTimeout(function () { try { place(); } catch (e) { hide(); } }, 120); };
     R.addEventListener("click", function () { if (cur) cur.scrollBy({ left: Math.round(cur.clientWidth * 0.7), behavior: "smooth" }); setTimeout(later, 400); });
@@ -23471,7 +23478,7 @@ function dateSlots_(steps, cfg, mode) {
       var sgp = st.own ? bvCompSegs(C, sc) : [], opp = "";
       sgp.forEach(function (g) { opp += '<option value="' + g.p + '">' + g.t + "</option>"; });
       // 2026-11-10 담당자: 반제품 BOM 차수는 하나여도 고르는 칸으로(예전엔 글자만이라 고르는 기능이 없어진 것처럼 보였다)
-      var preSel = st.canL && st.own && sgp.length ? ' <span class="nghelp">따라갈 반제품 BOM</span> <select data-slpre="' + esc(sc) + '" title="따라갈 반제품 BOM 차수"><option value="0">반제품 BOM 최신(' + sgp[0].t + ")</option>" + (sgp.length > 1 ? opp : "") + "</select>" :
+      var preSel = st.canL && st.own && sgp.length ? ' <span class="nghelp">· 따라갈 반제품 BOM</span> <select data-slpre="' + esc(sc) + '" title="따라갈 반제품 BOM 차수"><option value="0">최신(' + sgp[0].t + ")</option>" + (sgp.length > 1 ? opp : "") + "</select>" :
         (st.canL && st.own ? ' <span class="nghelp">반제품 BOM ' + (sgp[0] ? sgp[0].t : "1차") + "</span>" : (st.canL ? ' <span class="nghelp">반제품 BOM 없음 — 연결하면 이 구성으로 새로 만듭니다</span>' : ""));
       h = '<span class="slrow">' + (st.mats.length ? "구성 " + st.mats.length + "줄 이 BOM 에 묶임" : "이 BOM 값 그대로(반제품 BOM 연결 안 함)") + preSel + (st.canL ? ' <button type="button" class="btn btn-sm btn-solid" data-slink="' + esc(sc) + '" title="' + esc((st.own ? "" : "이 구성으로 반제품 BOM 을 만들고(반제품 발주 차수부터) ") + "고른 반제품 BOM 을 따라갑니다(이 완제품 BOM " + r + "차 기준 — " + (r > 1 ? (r - 1) + "차까지는 지금 구성 그대로" : "모든 차수") + ")") + '">연결</button>' : "") + (st.own ? " " + open : "") + "</span>";
     } else {
