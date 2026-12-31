@@ -3814,6 +3814,23 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
   });
   setInterval(function () { if (document.visibilityState === "visible" && !document.getElementById("inb5ov") && !INB5.chip && !INB5.fromNin && inb5Due() && DATA) inb5Open(); }, 60000);
   setTimeout(function () { if (!document.getElementById("inb5ov") && !INB5.chip && !INB5.fromNin && inb5Due() && DATA) inb5Open(); }, 8000);
+  /* f898: 중국(위안) 자재 배송비 빈칸 → 50원 일괄 — 한 번만(서버 apiCny50Once 가 day 계정 · 스크립트 속성으로 막음). 끝나면 결과를 알림 */
+  (function () {
+    var tries = 0;
+    function run() {
+      if (!DATA || !DATA.isAdmin || String(DATA.me || "").toLowerCase() !== "day@meditherapy.co.kr") { if (++tries < 20) setTimeout(run, 15000); return; }
+      try { if (localStorage.getItem("rb.cny50.seen")) return; } catch (e0) { /* 넘어간다 */ }
+      toast("BOM: 중국(위안) 자재 배송비 50원 넣는 중…");
+      gsr().withSuccessHandler(function (r) {
+        if (!r) return;
+        if (r.busy) { setTimeout(run, 60000); return; }
+        if (r.left) { setTimeout(run, 2000); return; }
+        try { localStorage.setItem("rb.cny50.seen", "1"); } catch (e1) { /* 넘어간다 */ }
+        if (!r.again) alert("BOM 정정 완료 — 중국(위안) 자재 배송비 빈칸에 50원\n\n" + r.rows + "줄 · " + r.ok + "개 품목 (BOM변경이력 '정정' — 되돌리기 가능)" + (r.fail && r.fail.length ? "\n\n못 한 품목 " + r.fail.length + "개:\n" + r.fail.join("\n") : ""));
+      }).withFailureHandler(function (er) { toast("배송비 50원 일괄 실패: " + (er && er.message || er)); }).apiCny50Once();
+    }
+    setTimeout(run, 12000);
+  })();
   var GSR_LIVE = false;
   /** f888: 구글 로그인 풀림(HTTP 401) 안내 — 다시 로그인하면 멈춘 저장이 저절로 이어지고 안내는 사라진다 */
   function gsrAuthBar(on) {
