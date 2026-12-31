@@ -3719,7 +3719,7 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
   /* f893(2026-12-30 담당자): 평일(월~금) 오후 5시 — 모든 사용자에게 '오늘 입고 · ERP 입력' 알림
    *  · 지급 줄(AP 줄)에 오늘 날짜로 '입고' 등록된 줄만(입고예정이 오늘인 건은 빼고) · 종결된 발주도 오늘 입고 줄이 있으면 그 줄만
    *  · [확인] = 오늘은 다시 안 뜸(이 브라우저) · [입고 등록] = 진행 중 발주를 찾아 골라 그 발주 지급 줄로 — 다녀오면 오른쪽 아래 단추로 다시 열기 */
-  var INB5 = { data: null, chip: false };
+  var INB5 = { data: null, chip: false, fromNin: false };
   function inb5Ymd(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   function inb5Key() { return "rb.inb5." + inb5Ymd(new Date()); }
   function inb5Due() {
@@ -3742,8 +3742,8 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
   function inb5Open() {
     inb5Close(false);
     var ov = document.createElement("div"); ov.id = "inb5ov"; ov.className = "inb5ov";
-    ov.innerHTML = '<div class="inb5box" role="dialog" aria-label="오늘 입고 ERP 입력"><div class="inb5hd"><h3>오늘 입고 — ERP 입력하세요</h3><span class="inb5sub">불러오는 중…</span></div><div class="inb5tw"><div class="inb5none">오늘 입고 줄을 불러오는 중…</div></div><div id="inb5pk"></div>' +
-      '<div class="inb5ft"><span class="inb5note">입고예정이 오늘인 건은 빠집니다 — 실행판에 오늘 입고로 등록한 줄만 · 빠진 입고는 [입고 등록]</span>' +
+    ov.innerHTML = '<div class="inb5box" role="dialog" aria-label="오늘 입고 ERP 입력"><div class="inb5hd"><h3>오늘 입고 — ERP 입력하세요</h3><span class="inb5sub">불러오는 중…</span></div><div class="inb5tw"><div class="inb5none">오늘 입고 줄을 불러오는 중…</div></div>' +
+      '<div class="inb5ft"><span class="inb5note">입고예정이 오늘인 건은 빠집니다 — 실행판에 오늘 입고로 등록한 줄만 · 빠진 입고는 [입고 등록] — 발주 건 검색 · 입고일 · 수량만 넣으면 예정 줄이 입고로 바뀝니다</span>' +
       (DATA && DATA.canEdit === false ? "" : '<button type="button" class="btn" data-inb5="reg">입고 등록</button>') + '<button type="button" class="btn btn-solid" data-inb5="ok">확인</button></div></div>';
     document.body.appendChild(ov);
     gsr().withSuccessHandler(function (r) { INB5.data = r; inb5Draw(); })
@@ -3754,7 +3754,7 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
     var ov = document.getElementById("inb5ov"), r = INB5.data; if (!ov || !r) return;
     var md = r.day.slice(5).replace("-", "/"), tot = 0; (r.rows || []).forEach(function (x) { tot += Number(x.qty) || 0; });
     ov.querySelector(".inb5sub").textContent = md + " · " + (r.rows || []).length + "줄 · " + tot.toLocaleString() + "개 · " + r.at + " 기준";
-    ov.querySelector(".inb5tw").innerHTML = !(r.rows || []).length ? '<div class="inb5none">오늘 실행판에 입고로 등록된 발주가 없습니다.<br>받았는데 아직 등록 안 한 입고가 있으면 [입고 등록]으로 넣으세요.</div>' :
+    ov.querySelector(".inb5tw").innerHTML = !(r.rows || []).length ? '<div class="inb5none">오늘 실행판에 입고로 등록된 발주가 없습니다.<br>받았는데 아직 등록 안 한 입고가 있으면 [입고 등록]으로 넣으세요(발주 건 검색 · 입고일 · 수량).</div>' :
       '<table class="inb5t"><colgroup><col style="width:118px"><col style="width:168px"><col><col style="width:88px"><col style="width:112px"><col style="width:150px"><col style="width:60px"><col style="width:128px"></colgroup><thead><tr><th>업체</th><th>품의번호 · 품목코드</th><th>품목명 / 차수</th><th class="num">입고 수량</th><th class="num">금액</th><th>메모 · 보관처</th><th>담당</th><th>발주 상태</th></tr></thead><tbody>' +
       r.rows.map(function (x) {
         var end = /종결/.test(x.st);
@@ -3763,34 +3763,18 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
           '</td><td class="nw"><span class="inb5st' + (end ? " end" : "") + '" title="' + (end ? "종결된 발주 — 오늘 입고 줄만 보입니다" : "잔량 " + (Number(x.remain) || 0).toLocaleString()) + '">' + esc(x.st || "-") + (end ? "" : " · 잔량 " + (Number(x.remain) || 0).toLocaleString()) + "</span></td></tr>";
       }).join("") + "</tbody></table>";
   }
-  function inb5Pick() {
-    var pk = document.getElementById("inb5pk"), r = INB5.data; if (!pk) return;
-    if (pk.innerHTML) { pk.innerHTML = ""; return; }
-    if (!r) { toast("오늘 입고를 불러오는 중입니다 — 잠시 뒤 다시 누르세요"); return; }
-    pk.innerHTML = '<div class="inb5pick"><input type="search" id="inb5q" autocomplete="off" placeholder="진행 중 발주 찾기 — 업체 · 품목명 · 품목코드 · 품의번호"><div class="inb5list" id="inb5l"></div></div>';
-    var draw = function () {
-      var q = String(($("inb5q") || {}).value || "").toLowerCase().replace(/\s+/g, ""), L = (r.open || []).filter(function (o) { return !q || (o.vendor + o.name + o.code + o.doc + o.rev).toLowerCase().replace(/\s+/g, "").indexOf(q) > -1; });
-      $("inb5l").innerHTML = L.length ? L.slice(0, 80).map(function (o) { return '<button type="button" data-inb5go="' + esc(o.id) + '"><span>' + esc(o.vendor) + "</span><small>" + esc(o.code) + "<br>" + esc(o.doc) + "</small><span>" + esc(o.name) + " " + esc(o.rev) + '</span><span class="num">잔량 ' + (Number(o.remain) || 0).toLocaleString() + "</span></button>"; }).join("") : '<div class="inb5none">맞는 진행 중 발주가 없습니다</div>';
-    };
-    $("inb5q").addEventListener("input", draw); draw(); $("inb5q").focus();
-  }
-  function inb5Go(id) {
-    inb5Close(false); inb5Chip(true);
-    navMode("po", function () {
-      setView("board"); openRun(id);
-      setTimeout(function () {
-        var b = $("lnbox"); if (b) { b.scrollIntoView({ block: "center", behavior: "smooth" }); toast("지급 줄에서 오늘 받은 예정 줄을 '입고'로 바꾸거나 입고 줄을 넣고 [표 저장] — 끝나면 오른쪽 아래 단추로 알림에 돌아가세요"); }
-        else toast("이 발주의 [AP 업데이트] 단계에서 지급 줄에 입고를 넣으세요 — 끝나면 오른쪽 아래 단추로 알림에 돌아가세요");
-      }, 900);
-    });
+  // f894(담당자: 입고 등록이 발주 상세만 열어 이상함): [입고 등록] = 실행판 '입고 등록' 창(빠른 입고)을 바로 — 발주 건 검색 · 입고일 · 수량 → 가장 빠른 예정 줄이 입고로 바뀜.
+  //   창을 닫으면 이 알림이 방금 넣은 입고까지 다시 불러와 다시 열린다
+  function inb5Reg() {
+    inb5Close(false); INB5.fromNin = true;
+    navMode("po", function () { ninOpen(); if ($("nin").hidden) { INB5.fromNin = false; inb5Open(); } });
   }
   document.addEventListener("click", function (e) {
-    var b = e.target.closest && e.target.closest("[data-inb5],[data-inb5go]"); if (!b) return;
-    if (b.dataset.inb5go) { inb5Go(b.dataset.inb5go); return; }
-    if (b.dataset.inb5 === "ok") inb5Close(true); else if (b.dataset.inb5 === "reg") inb5Pick();
+    var b = e.target.closest && e.target.closest("[data-inb5]"); if (!b) return;
+    if (b.dataset.inb5 === "ok") inb5Close(true); else if (b.dataset.inb5 === "reg") inb5Reg();
   });
-  setInterval(function () { if (document.visibilityState === "visible" && !document.getElementById("inb5ov") && !INB5.chip && inb5Due() && DATA) inb5Open(); }, 60000);
-  setTimeout(function () { if (!document.getElementById("inb5ov") && !INB5.chip && inb5Due() && DATA) inb5Open(); }, 8000);
+  setInterval(function () { if (document.visibilityState === "visible" && !document.getElementById("inb5ov") && !INB5.chip && !INB5.fromNin && inb5Due() && DATA) inb5Open(); }, 60000);
+  setTimeout(function () { if (!document.getElementById("inb5ov") && !INB5.chip && !INB5.fromNin && inb5Due() && DATA) inb5Open(); }, 8000);
   var GSR_LIVE = false;
   /** f888: 구글 로그인 풀림(HTTP 401) 안내 — 다시 로그인하면 멈춘 저장이 저절로 이어지고 안내는 사라진다 */
   function gsrAuthBar(on) {
@@ -20160,6 +20144,7 @@ function dateSlots_(steps, cfg, mode) {
     var used = NIN.filter(function (o) { return o.id && o.qty && (!o.res || o.res.indexOf("실패") === 0); }).length;
     if (!force && used) { closeAsk_("입력한 " + used + "줄", function (c) { if (c === "save") ninSave(); else ninClose(true); }); return; }
     $("nin").hidden = true; $("nin-sug").hidden = true;
+    if (typeof INB5 !== "undefined" && INB5.fromNin) { INB5.fromNin = false; setTimeout(inb5Open, 300); }      // f894: 5시 입고 알림에서 열었으면 알림으로 돌아간다
   }
   function ninSetOrder(o, r) {
     o.id = r.id; delete o.op;
