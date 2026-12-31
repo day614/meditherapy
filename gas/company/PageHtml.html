@@ -656,6 +656,9 @@
   .tlrow.rhead.rclosed .tltx b { color: var(--ink-2); }
   .tlrow.rdrop { opacity: .5; }
   .tlrow.rhead.rdrop { background: var(--line); }
+  /* f896: 견적 요청 회차 */
+  .qreqchip { font-size: 10.5px; padding: 0 6px; border-radius: 8px; background: #fff4e0; color: #9a5b00; border: 1px solid #f2c97d; font-weight: 600; }
+  .vreq.vreqq { border-color: #f2c97d; background: #fffaf0; } .vreq .vreqqt { color: #9a5b00; margin-right: 4px; }
   /* f895: 받은 샘플 회차 — 초록 머리 · 기록 접힘 */
   .tlrow.rhead.rgot { background: #edf7f1; box-shadow: inset 3px 0 0 #3a9a62; }
   .tlrow.rhead.rgot .tltx b { color: #23633f; }
@@ -9488,7 +9491,11 @@ function dateSlots_(steps, cfg, mode) {
   function sampleVKey(name) { return String(name || "").replace(/[\s()]/g, "").toLowerCase().slice(0, 60); }
   /** 업체 카드 타임라인: 시트의 요청 · 샘플수신 · 견적수신 + 사람이 적은 진행상황 한 줄 — 날짜순 */
   var TLEDIT = "";          // 진행 목록에서 고치는 중인 줄(m|업체키|번호 · a|시트행|req/done/quote)
-  var RCVEDIT = 0, VREQ = "", VREQ_PRE = null;
+  var RCVEDIT = 0, VREQ = "", VREQ_PRE = null, VREQ_Q = false;      // f896: VREQ_Q = [+ 견적 요청] 칸
+  /* f896(담당자: 샘플 말고 견적을 받기로 한 경우 — 견적 요청도 회차로 · 결국 견적 비교로): 견적 요청 = 시트 샘플 줄(같은 구성 · 다음 차수)에 비고 '[견적]'.
+     같은 구성이라 견적 비교의 그 업체(· 안) 열에 잡히고, [수신]하면 견적 비교로 가서 그 열에 값을 넣는다 */
+  function sampleIsQuote(q) { return /^\[견적\]/.test(String(sampleBaseNote(q && q.note) || "").trim()); }
+  function sampleQuoteNote(q) { return String(sampleBaseNote(q && q.note) || "").trim().replace(/^\[견적\]\s*/, ""); }
   var SAMPLE_CLOSE_ST = /^(수신|채택|탈락|드롭)$/;
   function sIso(v) { var d = poDate(v); return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d) ? d : ""; }
   /**
@@ -9604,11 +9611,11 @@ function dateSlots_(steps, cfg, mode) {
       else h += '<div class="tlrow req rhead' + (R.open ? "" : " rclosed") + dropC + (got ? " rgot" : "") + '"><span class="tlat">' + md(sIso(q.reqAt)) + "</span>" +
         // f248: 샘플안은 따로 표시 — 견적 비교의 '업체 · 안' 열과 같은 이름(그 열에 이 회차 견적이 들어간다)
         (function () { var op0 = String(q.opt || "").trim(), base0 = op0 && R.label.slice(-(" · " + op0).length) === " · " + op0 ? R.label.slice(0, -(" · " + op0).length) : R.label;
-          return '<span class="tltx"><b>' + esc(base0) + " 샘플 요청</b>" + (op0 ? ' <span class="optchip" title="샘플안 — 견적 비교의 [' + esc(g.name + " · " + op0) + '] 열과 연결">안 ' + esc(op0) + "</span>" : ""); })() + (q.qty ? " · " + esc(q.qty) + (/^[0-9,]+$/.test(String(q.qty).trim()) ? "개" : "") : "") + (q.spec ? " · " + esc(q.spec) : "") + (q.kind ? ' · <span class="tag" title="구분">' + esc(q.kind) + "</span>" : "") +
+          return '<span class="tltx"><b>' + esc(base0) + (sampleIsQuote(q) ? ' 견적 요청</b> <span class="qreqchip" title="샘플 없이 견적만 — 견적 비교의 이 업체 열">견적</span>' : " 샘플 요청</b>") + (op0 ? ' <span class="optchip" title="샘플안 — 견적 비교의 [' + esc(g.name + " · " + op0) + '] 열과 연결">안 ' + esc(op0) + "</span>" : ""); })() + (q.qty ? " · " + esc(q.qty) + (/^[0-9,]+$/.test(String(q.qty).trim()) ? "개" : "") : "") + (q.spec ? " · " + esc(q.spec) : "") + (q.kind ? ' · <span class="tag" title="구분">' + esc(q.kind) + "</span>" : "") +
           (sIso(q.reqAt) ? "" : (q.reqAt ? " (요청일 " + esc(q.reqAt) + ")" : " (요청일 없음)")) +
           (q.status ? ' <span class="tag ' + sstClass(q.status) + '">' + esc(q.status) + "</span>" : "") +
           (R.open && R.due ? ' <span class="tldue2">· 기한 ' + esc(R.due.slice(2).replace(/-/g, ".")) + "</span>" : (R.open && R.dueTxt ? ' <span class="tlwho">· 전달예정 ' + esc(R.dueTxt) + "</span>" : "")) +
-          (sampleBaseNote(q.note) ? '<span class="rnote" title="' + esc(q.note) + '">' + esc(sampleBaseNote(q.note)) + "</span>" : "") +
+          (sampleIsQuote(q) ? (sampleQuoteNote(q) ? '<span class="rnote" title="' + esc(q.note) + '">' + esc(sampleQuoteNote(q)) + "</span>" : "") : sampleBaseNote(q.note) ? '<span class="rnote" title="' + esc(q.note) + '">' + esc(sampleBaseNote(q.note)) + "</span>" : "") +
           (got && !gotEd ? ' <button type="button" class="btn-quiet btn-sm rgottg" data-tlmore="' + esc(gotK) + '" title="받은 회차 — 아래 기록 ' + (gotFold ? "펼치기" : "접기") + '">' + (gotFold ? "▸ 기록 " + gotN : "▴ 접기") + "</button>" : "") + "</span>" +
         sampleRcvBox(q, sIso) +
         '<button type="button" class="tldel tlpen" data-tled="' + esc(key) + '" title="이 회차 고치기 · 삭제">✎</button></div>';
@@ -9617,13 +9624,13 @@ function dateSlots_(steps, cfg, mode) {
       var gR = vk + "|" + R.rk, fR = fold(R.memos, gR);
       var sub = [];
       R.memos.forEach(function (m, j) { if (fR.keep(m, j)) sub.push({ at: String(m.x.at || ""), h: memoRow(m, R, j === R.dueMemo) }); });
-      if (R.received) sub.push({ at: R.received, h: '<div class="tlrow sub rcvrow"><span class="tlat">' + md(R.received) + '</span><span class="tltx">' + esc(R.label) + ' 샘플 수신</span><span class="tlrcvbox"><button type="button" class="rcvx" data-rcvx="' + q.row + '" title="수신 취소 — 수신일을 지우고 진행중으로(기한이 다시 살아남)">✕ 수신 취소</button></span></div>' });
+      if (R.received) sub.push({ at: R.received, h: '<div class="tlrow sub rcvrow"><span class="tlat">' + md(R.received) + '</span><span class="tltx">' + esc(R.label) + (sampleIsQuote(q) ? ' 견적 수신 <button type="button" class="btn-quiet btn-sm" data-qtgo="' + esc(q.make || "") + '" title="견적 비교의 이 구성 · 이 업체 열에 견적을 넣습니다">견적 비교에 넣기 →</button>' : " 샘플 수신") + '</span><span class="tlrcvbox"><button type="button" class="rcvx" data-rcvx="' + q.row + '" title="수신 취소 — 수신일을 지우고 진행중으로(기한이 다시 살아남)">✕ 수신 취소</button></span></div>' });
       // 견적은 진행 메모로 적는다(견적 수신일 칸은 없앰). 예전에 시트에 적힌 견적 수신일만 한 줄로 남겨 보인다
       if (sIso(q.quoteAt)) sub.push({ at: sIso(q.quoteAt), h: '<div class="tlrow sub"><span class="tlat">' + md(sIso(q.quoteAt)) + '</span><span class="tltx">' + esc(R.label) + " 견적 수신(시트)</span></div>" });
       sub.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
       h += moreRow(fR, gR);
       h += sub.map(function (x) { return dropC ? x.h.replace('<div class="tlrow sub', '<div class="tlrow sub' + dropC) : x.h; }).join("");
-      if (row.projKey) h += '<div class="tlrow sub rbfrow"><span class="tlat"></span>' + rbfStrip(row.projKey, "smp", q.sid || (vk + "|" + R.rk), "+ 샘플 사진") + "</div>";      // f550: 회차마다 부자재 사진
+      if (row.projKey) h += '<div class="tlrow sub rbfrow"><span class="tlat"></span>' + rbfStrip(row.projKey, "smp", q.sid || (vk + "|" + R.rk), sampleIsQuote(q) ? "+ 견적서" : "+ 샘플 사진") + "</div>";      // f550: 회차마다 부자재 사진
     });
     return '<div class="tl">' + h + "</div>";
   }
@@ -9642,13 +9649,15 @@ function dateSlots_(steps, cfg, mode) {
 
     if (d) h += '<span class="rcvd" title="' + d + ' 수신 — 아래 수신 줄에서 취소">✓ 수신</span>' + rvBox(q);
     else if (SAMPLE_OFF[q.status]) h += '<button type="button" class="rcvx" data-sundrop="' + q.row + '" title="이 샘플 ' + esc(q.status) + '을 취소하고 진행중으로">✕ ' + esc(q.status) + " 취소</button>";
+    else if (RCVEDIT === q.row && sampleIsQuote(q)) h += '<span class="rcvnext"><b class="rcvttl">견적 수신 처리</b><label class="rcvlb">받은 날 <input type="date" data-rcvdate="' + q.row + '" value="' + todayIso() + '"></label>' +      // f896
+      '<input type="text" data-rcvmemo="' + q.row + '" placeholder="메모(선택) — 예: 금형비 450만 · 단가 1,200"><button type="button" class="btn btn-sm btn-solid" data-rcvok="' + q.row + '" title="받은 날을 적고 견적 비교(이 구성 · 이 업체 열)로 갑니다">수신 확인 → 견적 비교</button><button type="button" class="btn-quiet btn-sm" data-rcvno="1">닫기</button></span>';
     else if (RCVEDIT === q.row) h += '<span class="rcvnext"><b class="rcvttl">샘플 수신 처리</b><label class="rcvlb">받은 날 <input type="date" data-rcvdate="' + q.row + '" value="' + todayIso() + '"></label>' +      // f640: 이름표 없이 칸만 떠서 '회차 고치기(수정 모드)'로 보였다(담당자)
       // 수신한 뒤 어떻게 하나(2026-11-02 담당자 — 받았다고 다 채택 · 탈락이 아니다): 전달(요청부서 검토) · 보관 · 자체 탈락
       '<label class="rcvlb">받은 뒤 <select data-rcvnext="' + q.row + '" title="받은 샘플을 어떻게 하나"><option value="rv">전달 · 검토 요청</option><option value="keep">보관(전달 안 함)</option><option value="drop">자체 탈락</option></select></label>' +
       '<input type="text" data-rcvmemo="' + q.row + '" placeholder="메모(선택) — 예: 색상 불량 자체 탈락">' +
       '<button type="button" class="btn btn-sm btn-solid" data-rcvok="' + q.row + '">수신 확인</button><button type="button" class="btn-quiet btn-sm" data-rcvno="1" title="수신하지 않고 닫기">닫기</button></span>';
     else h += '<button type="button" class="btn btn-sm" data-rcv="' + q.row + '" title="이 회차 샘플을 받았으면 — 수신일을 넣고 상태를 수신으로">수신</button>' +
-      '<button type="button" class="btn btn-sm sdropq" data-sdropq="' + q.row + '" title="이 샘플(회차)만 드롭 — 업체는 그대로(다른 회차 · 새 요청은 계속)">샘플<br>드롭</button>';
+      '<button type="button" class="btn btn-sm sdropq" data-sdropq="' + q.row + '" title="이 ' + (sampleIsQuote(q) ? "견적 요청" : "샘플(회차)") + '만 드롭 — 업체는 그대로(다른 회차 · 새 요청은 계속)">' + (sampleIsQuote(q) ? "견적<br>드롭" : "샘플<br>드롭") + "</button>";
     return h + "</span>";
   }
   /** 업체 카드 [+ 샘플 재요청] — 구성을 고르면 그 구성의 다음 차수가 붙는다(직전 회차는 건드리지 않음) */
@@ -9676,6 +9685,17 @@ function dateSlots_(steps, cfg, mode) {
       }
       return "<label>" + lbl + h + "</label>";
     };
+    if (VREQ_Q) {      // f896: 견적 요청 칸 — 구성 · 안 · 요청일 · 견적 기한 · 내용(사양 · 구분은 직전 회차 값 그대로)
+      return '<div class="vreq vreqq" data-vreqbox="' + esc(g.name) + '"><b class="vreqqt">견적 요청</b>' + vsel("make", "구성") +
+        '<input type="hidden" data-vrf="spec" value="' + esc(last.spec || "") + '"><input type="hidden" data-vrf="kind" value="' + esc(last.kind || g.kind || "") + '"><input type="hidden" data-vrf="isq" value="1">' +
+        '<label>안<input data-vrf="opt" value=""' + (PM.length ? ' list="vropt-dl"' : "") + ' placeholder="없으면 비움 · 예: A" style="width:110px" title="견적 비교에서 이 업체의 어느 안 열인지 — 샘플안과 같은 이름이면 그 열"></label>' + (PM.length ? spOptDl("vropt-dl", spOptsOf(row0, last.make || "")) : "") +
+        '<label>차수<select data-vrf="same" title="같은 차수 · 다른 안: 1차 A 와 1차 B 처럼 나란히"><option value="">다음 차수</option><option value="1">같은 차수 · 다른 안</option></select></label>' +
+        '<label>요청일<input type="date" data-vrf="reqAt" value="' + esc(todayIso()) + '"></label>' +
+        '<label>견적 기한 *<input type="date" data-vrf="planAt" required value=""></label>' +
+        '<label style="flex:1 1 220px">견적 내용<input data-vrf="note" value="" placeholder="예: 금형비 · 단가(1만 / 3만) · MOQ"></label>' +
+        sampleReqMulti(row0, g, pre) +
+        '<button type="button" class="btn btn-sm" data-vreqno="1">취소</button><button type="button" class="btn btn-sm btn-solid" data-vreqok="' + esc(g.name) + '">견적 요청 추가</button></div>';
+    }
     return '<div class="vreq" data-vreqbox="' + esc(g.name) + '">' +
       vsel("make", "구성") + vsel("spec", "사양") + vsel("kind", "구분") +
       '<label>샘플안<input data-vrf="opt" value=""' + (PM.length ? ' list="vropt-dl"' : "") + ' placeholder="' + (PM.length ? "요청 정보 안 고르기 · 직접 입력" : "예: A · B · 벨벳") + '" style="width:' + (PM.length ? 220 : 110) + 'px" title="한 업체에 여러 안을 보낼 때 — 요청 정보(GWP) 구성품을 고르거나 직접 입력 · 견적 비교에 안마다 열이 생깁니다">' +
@@ -10509,7 +10529,7 @@ function dateSlots_(steps, cfg, mode) {
       var c = C[g.col], k = qtKey(mk, g.col);
       // f248: 이 열과 연결된 샘플 회차(같은 업체 · 같은 샘플안 요청)
       var orig = (row.vendors || []).filter(function (x) { return x.name === g.name; })[0], RNo = orig ? sampleRoundNo(orig) : null;
-      var rqTxt = !g.extra && orig && RNo ? (g.reqs || []).filter(function (q) { var m = spNorm(q.make); return m ? m === mk : true; }).map(function (q) { var ix = (orig.reqs || []).indexOf(q); return ix > -1 && RNo.by[ix] ? RNo.by[ix] + "차" : ""; }).filter(String).join(" · ") : "";
+      var rqTxt = !g.extra && orig && RNo ? (g.reqs || []).filter(function (q) { var m = spNorm(q.make); return m ? m === mk : true; }).map(function (q) { var ix = (orig.reqs || []).indexOf(q); return ix > -1 && RNo.by[ix] ? RNo.by[ix] + "차" + (sampleIsQuote(q) ? "(견적)" : "") : ""; }).filter(String).join(" · ") : "";      // f896: 견적 요청 회차는 (견적)
       return '<th class="' + (c.off ? "qoff" : "") + '"><small>업체 ' + (i + 1) + "</small> " + esc(g.name) + ((g.optLbl || g.opt) ? ' <b class="qopt">' + esc(g.optLbl || g.opt) + "</b>" : "") + (rqTxt ? ' <small class="qtrq" title="이 열과 연결된 샘플 회차">샘플 ' + esc(rqTxt) + "</small>" : "") + ' <span class="tag ' + (g.extra ? "" : sstClass(g.status)) + '"' + (g.extra ? ' title="샘플 요청 없이 견적만 받은 업체"' : g.other ? ' title="다른 구성으로 샘플을 받은 업체 — 이 구성은 견적만"' : "") + ">" + esc(g.status) + "</span>" +
         ((g.extra || g.other || g.optq) && !ro ? ' <button type="button" class="btn-quiet btn-sm" data-qtdel="' + esc(k) + '" title="이 열을 이 구성 견적 비교에서 뺍니다">✕</button>' : "") +
         (function () {      // f589: 요청 정보(GWP) 구성품이 둘 이상인데 이 구성이 구성품이 아니면 — 이 견적이 어느 구성품 것인지(GWP 견적 비교 구성품 탭으로 감)
@@ -11621,7 +11641,7 @@ function dateSlots_(steps, cfg, mode) {
   function sProjMemo(row) { try { var a = JSON.parse((row && row.notes && row.notes.pmemo) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   /* 역요청 대기(2026-10-27) — 우리가 요청하고 회신을 기다리는 일. 진행 기록(업체 카드) · 프로젝트 비고에 '대기' 를 고르면 [회신 받음] 전까지 대기 중.
      대기 기한은 회신 기한 — 업체 샘플 기한(시트 전달예정일)은 바꾸지 않는다 */
-  var WAIT_OPTS = ["요청부서 회신", "업체 회신", "업체 견적", "기타 회신"];      // f895: 업체 견적 = 샘플 말고 견적을 받기로 한 것(답 기한까지)      // f234: 디자인팀 회신 = 요청부서 회신(하나로) — 예전에 고른 '디자인팀 회신'도 요청부서 회신으로 보인다
+  var WAIT_OPTS = ["요청부서 회신", "업체 회신", "기타 회신"];      // f234: 디자인팀 회신 = 요청부서 회신(하나로) — 예전에 고른 '디자인팀 회신'도 요청부서 회신으로 보인다
   function waitNm(v) { return v === "디자인팀 회신" ? "요청부서 회신" : v; }
   function waitSel(attr) { return "<select " + attr + ' title="우리가 요청하고 답을 기다리는 일이면 — 누구 회신을 기다리는지(기한 = 회신 기한 · 샘플 기한은 안 바뀜)"><option value="">대기 없음</option>' + WAIT_OPTS.map(function (o) { return "<option>" + o + "</option>"; }).join("") + "</select>"; }
   function waitLeft(d) { return Math.round((new Date(d + "T00:00:00") - new Date(todayIso() + "T00:00:00")) / 864e5); }
@@ -11692,7 +11712,7 @@ function dateSlots_(steps, cfg, mode) {
       return ' <span class="waittag' + ((lg != null && lg < 0) || (lg == null && gOld) ? " late" : "") + '" title="' + esc(gTip) + '">' + esc(gHead) + (x.due ? " · 답 기한 " + esc(x.due.slice(5).replace("-", ".")) + (lg < 0 ? " (" + -lg + "일 지남)" : lg === 0 ? " (오늘)" : " (D-" + lg + ")") : "") + "</span>"; }
     if (x.waitDone) return ' <span class="waittag done">✓ ' + esc(waitNm(x.wait)) + " 회신 받음 " + esc(String(x.waitDone).slice(5).replace("-", ".")) + (x.waitReply ? " — " + esc(x.waitReply) : "") + "</span>";
     var l = x.due ? waitLeft(x.due) : null;
-    return ' <span class="waittag' + (l != null && l < 0 ? " late" : "") + '">⏳ ' + (x.wait === "업체 견적" ? "업체 견적 기다리는 중" : esc(String(waitNm(x.wait)).replace(/\s*회신$/, "")) + " 답 기다리는 중") + (x.due ? (x.wait === "업체 견적" ? " · 견적 기한 " : " · 답 기한 ") + esc(x.due.slice(5).replace("-", ".")) + (l < 0 ? " (" + -l + "일 지남)" : l === 0 ? " (오늘)" : " (D-" + l + ")") : "") + "</span>";
+    return ' <span class="waittag' + (l != null && l < 0 ? " late" : "") + '">⏳ ' + esc(String(waitNm(x.wait)).replace(/\s*회신$/, "")) + " 답 기다리는 중" + (x.due ? " · 답 기한 " + esc(x.due.slice(5).replace("-", ".")) + (l < 0 ? " (" + -l + "일 지남)" : l === 0 ? " (오늘)" : " (D-" + l + ")") : "") + "</span>";
   }
   /** 이 프로젝트의 역요청 대기 — 업체 진행 기록 + 프로젝트 비고 */
   function sampleWaits(row) {
@@ -11772,7 +11792,8 @@ function dateSlots_(steps, cfg, mode) {
           (g.status === "채택" ? '<button class="btn btn-sm btn-solid" type="button" data-s2po="' + esc(g.name) + '" title="이 업체로 새 발주 표를 엽니다(품목 · 업체 · 브랜드가 채워짐)">발주로 →</button>' : "") +
           (DATA && DATA.canEdit === false ? "" : '<button class="btn btn-sm" type="button" data-vmove="' + esc(g.name) + '" title="이 업체의 샘플 회차 · 진행 기록 · 견적을 다른 프로젝트로 옮깁니다">다른 프로젝트로</button>') +      // f596
           (g.name === "업체 미정" ? "" : '<button class="btn btn-sm" type="button" data-vadd="' + esc(g.name) +
-            '" title="이 업체에 샘플을 (다시) 요청합니다 — 구성을 고르면 그 구성의 다음 차수로 시트에 줄이 하나 붙습니다. 직전 회차 상태는 그대로">+ 샘플 요청</button>') +      // f699 업체 미정도 드롭
+            '" title="이 업체에 샘플을 (다시) 요청합니다 — 구성을 고르면 그 구성의 다음 차수로 시트에 줄이 하나 붙습니다. 직전 회차 상태는 그대로">+ 샘플 요청</button>' +
+            '<button class="btn btn-sm" type="button" data-vaddq="' + esc(g.name) + '" title="샘플 없이 견적만 받기로 한 것 — 구성 · 안 · 견적 기한. 그 구성 견적 비교의 이 업체 열에 잡히고, 받으면 [수신] → 견적 비교에서 값 입력">+ 견적 요청</button>') +      // f699 업체 미정도 드롭
           (SAMPLE_OFF[g.status] ? '<button class="btn btn-sm" type="button" data-vdrop="' + esc(g.name) + '" data-vrow="' + g.lastRow + '" data-back="1" title="드롭을 취소하고 진행중으로">드롭 취소</button>'
             : '<button class="btn btn-sm vdropbtn" type="button" data-vdrop="' + esc(g.name) + '" data-vrow="' + g.lastRow + '" title="이 업체는 더 진행하지 않습니다 — 마지막 회차 상태를 드롭으로, 사유는 기록에 남김">드롭</button>') +
           foldBtn +
@@ -13436,7 +13457,11 @@ function dateSlots_(steps, cfg, mode) {
 
     // 업체별 재요청
     var va = e.target.closest("[data-vadd]");
-    if (va) { VREQ = VREQ === va.dataset.vadd ? "" : va.dataset.vadd; VREQ_PRE = null; renderRun(); return true; }
+    if (va) { VREQ = VREQ === va.dataset.vadd && !VREQ_Q ? "" : va.dataset.vadd; VREQ_Q = false; VREQ_PRE = null; renderRun(); return true; }
+    var qg = e.target.closest("[data-qtgo]");      // f896: 견적 수신 줄 → 견적 비교(그 구성)
+    if (qg) { SPMK[row.id] = spNorm(qg.dataset.qtgo) || SPMK[row.id]; SPTAB = "qt"; if (!(DATA && DATA.canEdit === false)) QTEDIT = row.id; renderRun(); return true; }
+    var vaq = e.target.closest("[data-vaddq]");      // f896 견적 요청
+    if (vaq) { VREQ = VREQ === vaq.dataset.vaddq && VREQ_Q ? "" : vaq.dataset.vaddq; VREQ_Q = !!VREQ; VREQ_PRE = null; renderRun(); return true; }
     // 진행 메모 → 새 회차(요청)로
     var m2 = e.target.closest("[data-m2req]");
     if (m2) {
@@ -13449,7 +13474,7 @@ function dateSlots_(steps, cfg, mode) {
       var fb = document.querySelector('#view-run [data-vreqbox]'); if (fb) fb.scrollIntoView({ block: "center" });
       return true;
     }
-    if (e.target.closest("[data-vreqno]")) { VREQ = ""; VREQ_PRE = null; renderRun(); return true; }
+    if (e.target.closest("[data-vreqno]")) { VREQ = ""; VREQ_Q = false; VREQ_PRE = null; renderRun(); return true; }
     var vra = e.target.closest("[data-vrmall]");
     if (vra) { var bxA = vra.closest("[data-vreqbox]"); if (bxA) bxA.querySelectorAll("[data-vrm]").forEach(function (el) { el.checked = vra.dataset.vrmall === "1"; }); return true; }
     var vok = e.target.closest("[data-vreqok]");
@@ -13457,7 +13482,9 @@ function dateSlots_(steps, cfg, mode) {
       var box = vok.closest("[data-vreqbox]"), gR = (row.vendors || []).filter(function (x) { return x.name === vok.dataset.vreqok; })[0];
       if (!gR) return true;
       var pv = {}; box.querySelectorAll("[data-vrf]").forEach(function (el) { pv[el.dataset.vrf] = String(el.value || "").trim(); });
-      if (!pv.planAt) { toast("전달예정일을 넣어 주세요(필수)"); var pf = box.querySelector('[data-vrf="planAt"]'); if (pf) pf.focus(); return true; }
+      var isQ = pv.isq === "1"; delete pv.isq;      // f896: 견적 요청 — 비고 앞에 [견적] · 수량 없음
+      if (isQ) { pv.note = ("[견적] " + (pv.note || "")).trim(); pv.qty = ""; }
+      if (!pv.planAt) { toast(isQ ? "견적 기한을 넣어 주세요(필수)" : "전달예정일을 넣어 주세요(필수)"); var pf = box.querySelector('[data-vrf="planAt"]'); if (pf) pf.focus(); return true; }
       var same = pv.same === "1" && sampleHasMake(gR, pv.make);      // f330: 그 구성 첫 요청이면 같은 차수는 없다(1차)
       pv.opt = sampleOptClean(pv.make, pv.opt);                       // f330: 샘플안 = 구성 이름이면 비움
       if (same && !pv.opt) { toast("같은 차수에 붙이려면 샘플안 이름을 넣어 주세요(예: B)"); var po = box.querySelector('[data-vrf="opt"]'); if (po) po.focus(); return true; }
@@ -13466,7 +13493,7 @@ function dateSlots_(steps, cfg, mode) {
       if (gMore.length) {
         if (same && gMore.some(function (gx) { return !sampleHasMake(gx, pv.make); })) same = false;      // 그 구성 첫 요청인 업체가 있으면 모두 다음 차수
         var allG = [gR].concat(gMore), okN = [], failN = [], ridM = row.id;
-        if (!confirm(allG.length + "개 업체에 같은 샘플 요청을 넣습니다." + String.fromCharCode(10) + allG.map(function (gx) { return "· " + gx.name + " — " + sampleNextLabel(gx, pv.make, same && sampleHasMake(gx, pv.make), pv.opt); }).join(String.fromCharCode(10)))) return true;
+        if (!confirm(allG.length + "개 업체에 같은 " + (isQ ? "견적" : "샘플") + " 요청을 넣습니다." + String.fromCharCode(10) + allG.map(function (gx) { return "· " + gx.name + " — " + sampleNextLabel(gx, pv.make, same && sampleHasMake(gx, pv.make), pv.opt); }).join(String.fromCharCode(10)))) return true;
         try { spMkParentSave(row, pv.make, pv.opt); } catch (eMp2) { /* 넘어간다 */ }
         vok.disabled = true;
         var stepM = function (i) {
@@ -13552,6 +13579,7 @@ function dateSlots_(steps, cfg, mode) {
       if (rok) {
         var dv = (document.querySelector('[data-rcvdate="' + rr + '"]') || {}).value || todayIso();
         rnx = ((document.querySelector('[data-rcvnext="' + rr + '"]') || {}).value) || "rv";
+        if (sampleIsQuote(hr.q)) rnx = "q";      // f896: 견적 수신 — 전달 · 검토 없이 견적 비교로
         rmemo = String(((document.querySelector('[data-rcvmemo="' + rr + '"]') || {}).value) || "").trim();
         if (rnx === "drop" && !rmemo && !confirm("자체 탈락 사유 없이 처리할까요? (메모 칸에 이유를 적어 두면 보고서 · 기록에 남습니다)")) return true;
         fr.doneAt = dv;
@@ -13566,15 +13594,16 @@ function dateSlots_(steps, cfg, mode) {
       var rWas = { doneAt: hr.q.doneAt, status: hr.q.status };          // f191: 실패하면 되돌린다
       hr.q.doneAt = fr.doneAt ? fr.doneAt.slice(2).replace(/-/g, "/") : ""; if (fr.status) hr.q.status = fr.status;
       var rNow = { doneAt: hr.q.doneAt, status: hr.q.status };
+      if (rok && rnx === "q") { SPMK[row.id] = spNorm(hr.q.make) || SPMK[row.id]; SPTAB = "qt"; if (!(DATA && DATA.canEdit === false)) QTEDIT = row.id; }      // f896: 받은 견적은 바로 견적 비교(고치는 칸)로
       resyncSample(row); renderRun(); renderBoard();
       var rid0 = row.id, vk0 = sampleVKey(hr.g.name);
       seQueue(rr, function (seR) { gsr().withSuccessHandler(function () { seR();
-        toast(!rok ? "수신을 취소했습니다" : rnx === "drop" ? "수신 · 자체 탈락 처리했습니다" : rnx === "keep" ? "수신 처리했습니다(보관)" : "수신 처리했습니다 — 요청부서 회신 대기로 걸었습니다");
+        toast(!rok ? "수신을 취소했습니다" : rnx === "q" ? "견적 수신 처리했습니다 — 견적 비교에 값을 넣으세요" : rnx === "drop" ? "수신 · 자체 탈락 처리했습니다" : rnx === "keep" ? "수신 처리했습니다(보관)" : "수신 처리했습니다 — 요청부서 회신 대기로 걸었습니다");
         // 진행 기록 한 줄(보고서 3-7 · 업체 기록에 남게). 전달이면 '요청부서 회신' 대기(보고서 3-5 · GWP 회신 요청으로 이어진다 · 기한 3일)
         if (rok) {
           var cur0 = rowById(rid0) || row, dd = new Date(); dd.setDate(dd.getDate() + 3);
           var due0 = dd.getFullYear() + "-" + ("0" + (dd.getMonth() + 1)).slice(-2) + "-" + ("0" + dd.getDate()).slice(-2);
-          var ent0 = rnx === "rv" ? { text: "샘플 전달 — 검토 요청" + (rmemo ? " · " + rmemo : ""), st: "", due: due0, rk: "", wait: "요청부서 회신" }
+          var ent0 = rnx === "q" ? { text: "견적 수신" + (rmemo ? " · " + rmemo : ""), st: "", due: "", rk: "", wait: "" } : rnx === "rv" ? { text: "샘플 전달 — 검토 요청" + (rmemo ? " · " + rmemo : ""), st: "", due: due0, rk: "", wait: "요청부서 회신" }
             : { text: (rnx === "drop" ? "수신 후 자체 탈락" : "수신 — 전달 안 함(보관)") + (rmemo ? " · " + rmemo : ""), st: "", due: "", rk: "", wait: "" };
           gsr().withSuccessHandler(function (r2) { var c2 = rowById(rid0); if (c2 && r2 && r2.notes) c2.notes = r2.notes; if (currentId === rid0) renderRun(); })
             .withFailureHandler(function (err2) { toast("진행 기록은 못 남겼습니다(수신은 저장됨): " + err2.message); })
