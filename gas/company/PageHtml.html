@@ -656,6 +656,10 @@
   .tlrow.rhead.rclosed .tltx b { color: var(--ink-2); }
   .tlrow.rdrop { opacity: .5; }
   .tlrow.rhead.rdrop { background: var(--line); }
+  /* f895: 받은 샘플 회차 — 초록 머리 · 기록 접힘 */
+  .tlrow.rhead.rgot { background: #edf7f1; box-shadow: inset 3px 0 0 #3a9a62; }
+  .tlrow.rhead.rgot .tltx b { color: #23633f; }
+  .tlrow.rhead .rgottg { font-size: 11px; padding: 0 6px; color: #23633f; white-space: nowrap; vertical-align: 1px; }
   .tlrow.rhead.rdrop .tltx b { text-decoration: line-through; }
   .tlrow .rnote { display: block; color: var(--ink-3); font-size: 12px; margin-top: 1px; }
   .tlrow .m2req { font-size: 11px; color: var(--ink-3); padding: 1px 6px; }
@@ -9593,17 +9597,22 @@ function dateSlots_(steps, cfg, mode) {
       var q = R.q, key = "a|" + q.row + "|req";
       if (key === TLEDIT) { h += tlEditor({ key: key, q: q, kind: "req" }, vk); }
       var dropC = SAMPLE_OFF[q.status] ? " rdrop" : "";          // 드롭 · 탈락한 샘플(회차)은 회색 — 그 아래 기록도
+      // f895(담당자: 수신된 회차와 아직 안 받은 회차가 구분이 안 됨): 받은 회차는 초록 · 아래 기록은 접어 둔다([▸ 기록 n] 으로 펼침) — 고치는 중인 기록이 있으면 펼친 채
+      var gotK = "rcv|" + vk + "|" + R.rk, got = !dropC && !!(R.received || sIso(q.doneAt)), gotEd = got && R.memos.some(function (m) { return editingIdx(m); }), gotFold = got && !TLMORE[gotK] && !gotEd;
+      var gotN = got ? R.memos.length + (R.received ? 1 : 0) + (sIso(q.quoteAt) ? 1 : 0) : 0;
       if (key === TLEDIT) { /* 위에서 그림 */ }
-      else h += '<div class="tlrow req rhead' + (R.open ? "" : " rclosed") + dropC + '"><span class="tlat">' + md(sIso(q.reqAt)) + "</span>" +
+      else h += '<div class="tlrow req rhead' + (R.open ? "" : " rclosed") + dropC + (got ? " rgot" : "") + '"><span class="tlat">' + md(sIso(q.reqAt)) + "</span>" +
         // f248: 샘플안은 따로 표시 — 견적 비교의 '업체 · 안' 열과 같은 이름(그 열에 이 회차 견적이 들어간다)
         (function () { var op0 = String(q.opt || "").trim(), base0 = op0 && R.label.slice(-(" · " + op0).length) === " · " + op0 ? R.label.slice(0, -(" · " + op0).length) : R.label;
           return '<span class="tltx"><b>' + esc(base0) + " 샘플 요청</b>" + (op0 ? ' <span class="optchip" title="샘플안 — 견적 비교의 [' + esc(g.name + " · " + op0) + '] 열과 연결">안 ' + esc(op0) + "</span>" : ""); })() + (q.qty ? " · " + esc(q.qty) + (/^[0-9,]+$/.test(String(q.qty).trim()) ? "개" : "") : "") + (q.spec ? " · " + esc(q.spec) : "") + (q.kind ? ' · <span class="tag" title="구분">' + esc(q.kind) + "</span>" : "") +
           (sIso(q.reqAt) ? "" : (q.reqAt ? " (요청일 " + esc(q.reqAt) + ")" : " (요청일 없음)")) +
           (q.status ? ' <span class="tag ' + sstClass(q.status) + '">' + esc(q.status) + "</span>" : "") +
           (R.open && R.due ? ' <span class="tldue2">· 기한 ' + esc(R.due.slice(2).replace(/-/g, ".")) + "</span>" : (R.open && R.dueTxt ? ' <span class="tlwho">· 전달예정 ' + esc(R.dueTxt) + "</span>" : "")) +
-          (sampleBaseNote(q.note) ? '<span class="rnote" title="' + esc(q.note) + '">' + esc(sampleBaseNote(q.note)) + "</span>" : "") + "</span>" +
+          (sampleBaseNote(q.note) ? '<span class="rnote" title="' + esc(q.note) + '">' + esc(sampleBaseNote(q.note)) + "</span>" : "") +
+          (got && !gotEd ? ' <button type="button" class="btn-quiet btn-sm rgottg" data-tlmore="' + esc(gotK) + '" title="받은 회차 — 아래 기록 ' + (gotFold ? "펼치기" : "접기") + '">' + (gotFold ? "▸ 기록 " + gotN : "▴ 접기") + "</button>" : "") + "</span>" +
         sampleRcvBox(q, sIso) +
         '<button type="button" class="tldel tlpen" data-tled="' + esc(key) + '" title="이 회차 고치기 · 삭제">✎</button></div>';
+      if (gotFold) return;      // f895: 받은 회차는 머리 줄만
       // 이 회차의 진행 메모 · 수신 · 견적을 날짜순으로 그 아래에
       var gR = vk + "|" + R.rk, fR = fold(R.memos, gR);
       var sub = [];
@@ -11612,7 +11621,7 @@ function dateSlots_(steps, cfg, mode) {
   function sProjMemo(row) { try { var a = JSON.parse((row && row.notes && row.notes.pmemo) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   /* 역요청 대기(2026-10-27) — 우리가 요청하고 회신을 기다리는 일. 진행 기록(업체 카드) · 프로젝트 비고에 '대기' 를 고르면 [회신 받음] 전까지 대기 중.
      대기 기한은 회신 기한 — 업체 샘플 기한(시트 전달예정일)은 바꾸지 않는다 */
-  var WAIT_OPTS = ["요청부서 회신", "업체 회신", "기타 회신"];      // f234: 디자인팀 회신 = 요청부서 회신(하나로) — 예전에 고른 '디자인팀 회신'도 요청부서 회신으로 보인다
+  var WAIT_OPTS = ["요청부서 회신", "업체 회신", "업체 견적", "기타 회신"];      // f895: 업체 견적 = 샘플 말고 견적을 받기로 한 것(답 기한까지)      // f234: 디자인팀 회신 = 요청부서 회신(하나로) — 예전에 고른 '디자인팀 회신'도 요청부서 회신으로 보인다
   function waitNm(v) { return v === "디자인팀 회신" ? "요청부서 회신" : v; }
   function waitSel(attr) { return "<select " + attr + ' title="우리가 요청하고 답을 기다리는 일이면 — 누구 회신을 기다리는지(기한 = 회신 기한 · 샘플 기한은 안 바뀜)"><option value="">대기 없음</option>' + WAIT_OPTS.map(function (o) { return "<option>" + o + "</option>"; }).join("") + "</select>"; }
   function waitLeft(d) { return Math.round((new Date(d + "T00:00:00") - new Date(todayIso() + "T00:00:00")) / 864e5); }
@@ -11683,7 +11692,7 @@ function dateSlots_(steps, cfg, mode) {
       return ' <span class="waittag' + ((lg != null && lg < 0) || (lg == null && gOld) ? " late" : "") + '" title="' + esc(gTip) + '">' + esc(gHead) + (x.due ? " · 답 기한 " + esc(x.due.slice(5).replace("-", ".")) + (lg < 0 ? " (" + -lg + "일 지남)" : lg === 0 ? " (오늘)" : " (D-" + lg + ")") : "") + "</span>"; }
     if (x.waitDone) return ' <span class="waittag done">✓ ' + esc(waitNm(x.wait)) + " 회신 받음 " + esc(String(x.waitDone).slice(5).replace("-", ".")) + (x.waitReply ? " — " + esc(x.waitReply) : "") + "</span>";
     var l = x.due ? waitLeft(x.due) : null;
-    return ' <span class="waittag' + (l != null && l < 0 ? " late" : "") + '">⏳ ' + esc(String(waitNm(x.wait)).replace(/\s*회신$/, "")) + " 답 기다리는 중" + (x.due ? " · 답 기한 " + esc(x.due.slice(5).replace("-", ".")) + (l < 0 ? " (" + -l + "일 지남)" : l === 0 ? " (오늘)" : " (D-" + l + ")") : "") + "</span>";
+    return ' <span class="waittag' + (l != null && l < 0 ? " late" : "") + '">⏳ ' + (x.wait === "업체 견적" ? "업체 견적 기다리는 중" : esc(String(waitNm(x.wait)).replace(/\s*회신$/, "")) + " 답 기다리는 중") + (x.due ? (x.wait === "업체 견적" ? " · 견적 기한 " : " · 답 기한 ") + esc(x.due.slice(5).replace("-", ".")) + (l < 0 ? " (" + -l + "일 지남)" : l === 0 ? " (오늘)" : " (D-" + l + ")") : "") + "</span>";
   }
   /** 이 프로젝트의 역요청 대기 — 업체 진행 기록 + 프로젝트 비고 */
   function sampleWaits(row) {
