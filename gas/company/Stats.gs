@@ -9,7 +9,7 @@
  */
 function apiSupplyStats() {
   var cfg = readConfig_();
-  if (!isAdmin_(cfg)) throw new Error('관리자만 볼 수 있습니다.');
+  // f897(담당자): 분석은 모든 사용자에게 — 관리자 제한 풀기
   var t0 = Date.now();
   var rows = cacheGet_(rowsCacheKey_('po', cfg)) || readOrderRows_(cfg);
 
@@ -143,7 +143,7 @@ function supplyInsFix_(r, list, iso) {
 /** f592(담당자: 입고 이력 불러오기가 너무 느림): 입고 이력만 — 변경이력 탭을 안 훑는다 · 5분 캐시 */
 function apiInHistory() {
   var cfg = readConfig_();
-  if (!isAdmin_(cfg)) throw new Error('관리자만 볼 수 있습니다.');
+  // f897(담당자): 분석은 모든 사용자에게 — 관리자 제한 풀기
   var hit = cacheGet_('ih:v1'); if (hit) return hit;
   var t0 = Date.now(), rows = cacheGet_(rowsCacheKey_('po', cfg)) || readOrderRows_(cfg);
   var iso = function (v) { var d = toDate_(v); return d ? d.getFullYear() + '-' + pad2_(d.getMonth() + 1) + '-' + pad2_(d.getDate()) : ''; };

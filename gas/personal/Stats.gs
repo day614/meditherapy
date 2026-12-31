@@ -9,7 +9,7 @@
  */
 function apiSupplyStats() {
   var cfg = readConfig_();
-  if (!isAdmin_(cfg)) throw new Error('관리자만 볼 수 있습니다.');
+  // f897(담당자): 분석은 모든 사용자에게 — 관리자 제한 풀기
   var t0 = Date.now();
   var rows = cacheGet_(rowsCacheKey_('po', cfg)) || readOrderRows_(cfg);
 

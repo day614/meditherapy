@@ -3004,7 +3004,7 @@ table.mstlktbl { min-width: 0; width: 100%; table-layout: fixed; }
     </div>
     <div class="tabs" role="tablist">
       <button type="button" role="tab" data-view="board" aria-selected="true">현황</button>
-      <button type="button" role="tab" data-view="stats" aria-selected="false" id="tab-stats" hidden title="관리자만 보입니다">분석</button>
+      <button type="button" role="tab" data-view="stats" aria-selected="false" id="tab-stats" hidden>분석</button>
       <button type="button" role="tab" data-view="close" aria-selected="false" id="tab-close" title="국내 · 수입 월 마감 입력 · 마감 보고서">마감</button>
       <button type="button" role="tab" data-view="admin" aria-selected="false" id="tab-admin" hidden>설정</button>
     </div>
@@ -4814,7 +4814,7 @@ function dateSlots_(steps, cfg, mode) {
     $("loading").hidden = true;
     $("who").innerHTML = esc(d.me || "알 수 없는 사용자") + (d.isAdmin ? '<span class="badge">관리자</span>' : "");
     $("tab-admin").hidden = !d.isAdmin;
-    $("tab-stats").hidden = !d.isAdmin; statsTabMode();
+    $("tab-stats").hidden = false;      // f897 분석 모든 사용자 statsTabMode();
     fillFilters();
     renderThead();
     // 첫 화면 값이 늦게 오면 그사이 왼쪽 메뉴로 옮긴 페이지(일정 · 견적 비교 · 마감 등)를 현황으로 되돌리지 않는다
@@ -5336,7 +5336,7 @@ function dateSlots_(steps, cfg, mode) {
   }
   function stLoad(force) {
     try { snNow(); } catch (eN) { /* 아래 분석은 그대로 */ }          // f205: 지금 현황은 분석 자료를 기다리지 않는다
-    if (!DATA.isAdmin || ST.loading) return;
+    if (ST.loading) return;      // f897 분석 모든 사용자
     if (ST.data && !force) { renderStats(); return; }
     ST.loading = true;
     $("st-note").textContent = "불러오는 중…";
@@ -6321,7 +6321,7 @@ function dateSlots_(steps, cfg, mode) {
     if (DATA && DATA.rows) MODEDATA[mode] = DATA;      // 지금 보던 건 그대로 둔다
     var prev = mode;
     mode = m;
-    $("tab-stats").hidden = !DATA.isAdmin; statsTabMode();     // 분석은 발주에서만 — 샘플에선 자리는 두고 눌리지 않게(단추 위치가 안 움직이게)
+    $("tab-stats").hidden = false; statsTabMode();     // 분석은 발주에서만 — 샘플에선 자리는 두고 눌리지 않게(단추 위치가 안 움직이게)
     if (m !== "po" && view === "stats") view = "board";
     document.querySelectorAll(".modes button").forEach(function (x) {
       x.setAttribute("aria-pressed", x.dataset.mode === m ? "true" : "false");
